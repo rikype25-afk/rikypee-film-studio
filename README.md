@@ -18,6 +18,7 @@ Rikypee Japanese Academy adalah perpustakaan belajar mandiri berbahasa Indonesia
 
 ## Mulai belajar
 - [Volume 01 — Beginner](books/volume-01/README.md)
+- [Volume 02 — Hiragana & Katakana](books/volume-02/README.md)
 - [Kurikulum lengkap](curriculum/ROADMAP.md)
 - [Referensi resmi dan sumber terbuka](sources/REFERENCES.md)
 
