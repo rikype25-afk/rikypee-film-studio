@@ -7,7 +7,7 @@ Membangun fondasi dari nol hingga kesiapan belajar JLPT N4 dan JFT-Basic (A1–A
 | Tahap | Materi | Hasil belajar |
 |---|---|---|
 | 01 | Orientasi, bunyi, salam, perkenalan | Komunikasi paling dasar |
-| 02 | Hiragana & Katakana | Membaca dan menulis kana |
+| 02 | Hiragana & Katakana | Membaca dan menulis kana — [Volume 02](../books/volume-02/README.md) |
 | 03 | Kosakata inti, angka, waktu, kanji awal | Memahami informasi sederhana |
 | 04 | Tata bahasa N5 | Membentuk kalimat dasar |
 | 05 | Tata bahasa N4 | Memahami pola tingkat dasar lanjutan |
