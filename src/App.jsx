@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -7,6 +7,8 @@ const makeCharacterId = () => `CHR-${Date.now().toString(36).toUpperCase()}`;
 const blank = { title: "", genre: "Romance + Drama", synopsis: "", duration: "60–90 detik", ratio: "16:9", visualStyle: "Cinematic realistis" };
 const blankCharacter = { name:"", role:"Tokoh utama", gender:"Pria", age:"30 tahun", face:"", hair:"", body:"", outfit:"", personality:"", details:"" };
 const blankLocation = { name:"", type:"Interior", time:"Siang", mood:"", architecture:"", lighting:"", palette:"", details:"" };
+const blankScene = { title:"", locationId:"", time:"Siang", summary:"", mood:"", continuity:"" };
+const blankShot = { title:"", framing:"Medium shot", angle:"Eye-level", movement:"Static", action:"", dialogue:"", duration:"5 detik", notes:"" };
 const dateLabel = (n) => new Intl.DateTimeFormat("id-ID", { day:"numeric", month:"short", year:"numeric" }).format(new Date(n));
 
 function buildCharacterPrompts(c, style) {
@@ -33,6 +35,13 @@ export default function App() {
   const [showLocationForm, setShowLocationForm] = useState(false);
   const [locationForm, setLocationForm] = useState(blankLocation);
   const [editingLocationId, setEditingLocationId] = useState(null);
+  const [showSceneForm, setShowSceneForm] = useState(false);
+  const [sceneForm, setSceneForm] = useState(blankScene);
+  const [editingSceneId, setEditingSceneId] = useState(null);
+  const [activeSceneId, setActiveSceneId] = useState(null);
+  const [showShotForm, setShowShotForm] = useState(false);
+  const [shotForm, setShotForm] = useState(blankShot);
+  const [editingShotId, setEditingShotId] = useState(null);
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
@@ -109,6 +118,35 @@ export default function App() {
   function locationPrompt(l) {
     return "Create a cinematic environment background plate ONLY, absolutely no people, no characters, no human silhouettes, no animals. Location: "+l.name+". Type: "+l.type+". Time: "+l.time+". Mood: "+l.mood+". Architecture and layout: "+l.architecture+". Lighting: "+l.lighting+". Color palette: "+l.palette+". Additional details: "+l.details+". Visual style: "+activeProject.visualStyle+", photorealistic cinematic production design, high detail, coherent spatial composition, realistic materials, professional film still, "+activeProject.ratio+" aspect ratio. Keep the environment empty and clean for later character compositing. No text, no watermark, no logos.";
   }
+
+  async function saveScene(e) {
+    e.preventDefault(); if(!activeProject || !sceneForm.title.trim()) return;
+    const scenes=[...(activeProject.scenes||[])];
+    const old=scenes.find(x=>x.id===editingSceneId);
+    const item={...sceneForm,id:editingSceneId||("SCN-"+Date.now().toString(36).toUpperCase()),shots:old?.shots||[],updatedAt:Date.now()};
+    const i=scenes.findIndex(x=>x.id===item.id); if(i>=0) scenes[i]=item; else scenes.push(item);
+    const updated={...activeProject,scenes,updatedAt:Date.now()}; await saveProject(updated); setActiveProject(updated); await refresh();
+    setSceneForm(blankScene); setEditingSceneId(null); setShowSceneForm(false); setNotice("Scene berhasil disimpan.");
+  }
+  async function deleteScene(scene) {
+    if(!confirm("Hapus scene "+scene.title+" beserta seluruh shot-nya?")) return;
+    const updated={...activeProject,scenes:(activeProject.scenes||[]).filter(x=>x.id!==scene.id),updatedAt:Date.now()}; await saveProject(updated); setActiveProject(updated); await refresh(); setNotice("Scene dan shot di dalamnya dihapus.");
+  }
+  async function saveShot(e) {
+    e.preventDefault(); if(!activeProject || !activeSceneId || !shotForm.title.trim()) return;
+    const scenes=(activeProject.scenes||[]).map(scene=>{ if(scene.id!==activeSceneId) return scene; const shots=[...(scene.shots||[])]; const item={...shotForm,id:editingShotId||("SHT-"+Date.now().toString(36).toUpperCase()),updatedAt:Date.now()}; const i=shots.findIndex(x=>x.id===item.id); if(i>=0) shots[i]=item; else shots.push(item); return {...scene,shots}; });
+    const updated={...activeProject,scenes,updatedAt:Date.now()}; await saveProject(updated); setActiveProject(updated); await refresh(); setShotForm(blankShot); setEditingShotId(null); setShowShotForm(false); setNotice("Shot berhasil disimpan.");
+  }
+  async function deleteShot(scene, shot) {
+    if(!confirm("Hapus shot "+shot.title+"?")) return;
+    const scenes=(activeProject.scenes||[]).map(x=>x.id===scene.id?{...x,shots:(x.shots||[]).filter(y=>y.id!==shot.id)}:x); const updated={...activeProject,scenes,updatedAt:Date.now()}; await saveProject(updated); setActiveProject(updated); await refresh(); setNotice("Shot dihapus.");
+  }
+  function shotPrompt(scene, shot) {
+    const loc=(activeProject.locations||[]).find(x=>x.id===scene.locationId);
+    const chars=(activeProject.characters||[]).map(c=>c.name+" ("+c.gender+", "+c.age+", wajah: "+c.face+", rambut: "+c.hair+", kostum: "+c.outfit+")").join("; ");
+    return "Create a "+activeProject.visualStyle+" cinematic film shot, "+activeProject.ratio+" aspect ratio. Scene: "+scene.title+". Location: "+(loc?loc.name:"unspecified")+". Environment continuity: "+(loc?[loc.architecture,loc.lighting,loc.palette,loc.details].join("; "):"maintain consistent set design")+". Scene time: "+scene.time+". Scene mood: "+scene.mood+". Scene summary: "+scene.summary+". Shot: "+shot.title+". Framing: "+shot.framing+". Camera angle: "+shot.angle+". Camera movement: "+shot.movement+". On-screen action: "+shot.action+". Dialogue: "+shot.dialogue+". Character identity references: "+chars+". Continuity notes: "+scene.continuity+" "+shot.notes+". Realistic anatomy, coherent screen direction, consistent character identity and wardrobe, cinematic composition, motivated lighting, no subtitles, no watermark.";
+  }
+
   function copyText(value) { navigator.clipboard?.writeText(value).then(()=>setNotice("Prompt berhasil disalin.")).catch(()=>setNotice("Clipboard tidak tersedia. Salin prompt secara manual.")); }
 
   return <div className="app-shell">
@@ -154,6 +192,27 @@ export default function App() {
             <div className="form-actions"><button type="button" className="secondary-btn" onClick={()=>setShowLocationForm(false)}>Batal</button><button className="primary-btn" type="submit"><ShieldCheck size={16}/> Simpan lokasi</button></div>
           </form>}
           {(activeProject.locations||[]).length ? <div className="character-list">{activeProject.locations.map(l=><article className="character-card" key={l.id}><div className="character-avatar"><MapPin size={23}/></div><div className="character-info"><div className="character-kicker">{l.type} · {l.time}</div><h3>{l.name}</h3><p>{l.mood||"Suasana belum ditentukan."}</p></div><div className="character-actions"><button className="icon-btn" onClick={()=>{setLocationForm({...blankLocation,...l});setEditingLocationId(l.id);setShowLocationForm(true);}}><Pencil size={15}/></button><button className="icon-btn danger-icon" onClick={()=>deleteLocation(l)}><Trash2 size={15}/></button></div><div className="prompt-output"><div className="prompt-title"><WandSparkles size={15}/> PROMPT ENVIRONMENT TANPA KARAKTER</div><details open><summary>Background plate · {activeProject.ratio}</summary><p>{locationPrompt(l)}</p><button className="copy-btn" onClick={()=>copyText(locationPrompt(l))}><Copy size={13}/> Salin prompt</button></details></div></article>)}</div> : <div className="empty"><div className="empty-icon"><MapPin size={27}/></div><h3>Belum ada environment</h3><p>Tambahkan lokasi pertama untuk membuat latar adegan yang konsisten dan bebas karakter.</p><button className="secondary-btn" onClick={()=>{setLocationForm(blankLocation);setShowLocationForm(true);}}><Plus size={16}/> Buat environment pertama</button></div>}
+        </section>
+
+        <section className="scene-studio" id="scene-shot-builder">
+          <div className="module-head"><div><div className="eyebrow">MODULE 03 · SCENE & SHOT BUILDER</div><h2>Scene & Shot Builder</h2><p>Susun adegan, pecah menjadi shot, atur bahasa kamera, lalu hasilkan prompt sinematik per shot.</p></div><div className="module-icon"><Camera size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Continuity workflow</b><span>Hubungkan scene ke lokasi Environment Studio. Prompt membawa detail lokasi dan identitas karakter proyek agar tiap shot lebih konsisten.</span></div></div>
+          <div className="character-toolbar"><div><b>{(activeProject.scenes||[]).length} scene</b><small> · {(activeProject.scenes||[]).reduce((n,x)=>n+(x.shots||[]).length,0)} shot tersimpan</small></div><button className="primary-btn" onClick={()=>{setSceneForm({...blankScene,locationId:(activeProject.locations||[])[0]?.id||""});setEditingSceneId(null);setShowSceneForm(true);}}><Plus size={16}/> Tambah scene</button></div>
+          {showSceneForm && <form className="character-form" onSubmit={saveScene}><div className="modal-head"><div><div className="eyebrow">SCENE PROFILE</div><h2>{editingSceneId?"Edit scene":"Scene baru"}</h2></div><button type="button" className="icon-btn" onClick={()=>setShowSceneForm(false)}><X size={18}/></button></div>
+            <label>Nama / nomor scene<input required value={sceneForm.title} onChange={e=>setSceneForm({...sceneForm,title:e.target.value})} placeholder="Contoh: Scene 01 — Ruang praktik"/></label>
+            <div className="form-row"><label>Lokasi<select value={sceneForm.locationId} onChange={e=>setSceneForm({...sceneForm,locationId:e.target.value})}><option value="">Pilih lokasi (opsional)</option>{(activeProject.locations||[]).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label><label>Waktu<select value={sceneForm.time} onChange={e=>setSceneForm({...sceneForm,time:e.target.value})}><option>Pagi</option><option>Siang</option><option>Sore</option><option>Malam</option><option>Dini hari</option></select></label></div>
+            <label>Ringkasan aksi / kejadian<textarea rows="3" value={sceneForm.summary} onChange={e=>setSceneForm({...sceneForm,summary:e.target.value})} placeholder="Apa yang terjadi dalam adegan ini?"/></label><label>Suasana dramatis<input value={sceneForm.mood} onChange={e=>setSceneForm({...sceneForm,mood:e.target.value})} placeholder="Tegang, intim, misterius..."/></label><label>Catatan kontinuitas<textarea rows="2" value={sceneForm.continuity} onChange={e=>setSceneForm({...sceneForm,continuity:e.target.value})} placeholder="Posisi karakter, properti, arah pandang, kondisi kostum..."/></label>
+            <div className="form-actions"><button type="button" className="secondary-btn" onClick={()=>setShowSceneForm(false)}>Batal</button><button type="submit" className="primary-btn"><ShieldCheck size={16}/> Simpan scene</button></div></form>}
+          {(activeProject.scenes||[]).length ? <div className="character-list">{activeProject.scenes.map((scene,index)=><article className="character-card" key={scene.id}><div className="character-avatar"><Clapperboard size={23}/></div><div className="character-info"><div className="character-kicker">SCENE {String(index+1).padStart(2,"0")} · {(scene.shots||[]).length} SHOT</div><h3>{scene.title}</h3><p>{scene.summary||"Ringkasan adegan belum diisi."}</p><small>{(activeProject.locations||[]).find(l=>l.id===scene.locationId)?.name||"Lokasi belum dipilih"} · {scene.time}</small></div><div className="character-actions"><button className="icon-btn" onClick={()=>{setSceneForm({...blankScene,...scene});setEditingSceneId(scene.id);setShowSceneForm(true);}} aria-label="Edit scene"><Pencil size={15}/></button><button className="icon-btn danger-icon" onClick={()=>deleteScene(scene)} aria-label="Hapus scene"><Trash2 size={15}/></button></div>
+            <div className="prompt-output"><div className="prompt-title"><Camera size={15}/> SHOT LIST</div><div className="character-toolbar"><b>{(scene.shots||[]).length} shot</b><button className="copy-btn" onClick={()=>{setActiveSceneId(scene.id);setShotForm(blankShot);setEditingShotId(null);setShowShotForm(true);}}><Plus size={13}/> Tambah shot</button></div>
+              {(scene.shots||[]).map((shot,i)=><details key={shot.id} open={i===0}><summary>{String(i+1).padStart(2,"0")} · {shot.title} — {shot.framing}</summary><p><b>Aksi:</b> {shot.action||"—"}<br/><b>Kamera:</b> {shot.angle} · {shot.movement} · {shot.duration}</p><div className="character-actions"><button className="copy-btn" onClick={()=>{setActiveSceneId(scene.id);setShotForm({...blankShot,...shot});setEditingShotId(shot.id);setShowShotForm(true);}}><Pencil size={13}/> Edit</button><button className="copy-btn" onClick={()=>copyText(shotPrompt(scene,shot))}><Copy size={13}/> Salin prompt</button><button className="copy-btn" onClick={()=>deleteShot(scene,shot)}><Trash2 size={13}/> Hapus</button></div><p>{shotPrompt(scene,shot)}</p></details>)}</div>
+          </article>)}</div> : <div className="empty"><div className="empty-icon"><Camera size={27}/></div><h3>Belum ada scene</h3><p>Buat scene pertama, hubungkan ke lokasi, lalu tambahkan shot untuk menyusun urutan visual film.</p><button className="secondary-btn" onClick={()=>{setSceneForm({...blankScene,locationId:(activeProject.locations||[])[0]?.id||""});setShowSceneForm(true);}}><Plus size={16}/> Buat scene pertama</button></div>}
+          {showShotForm && <form className="character-form" onSubmit={saveShot}><div className="modal-head"><div><div className="eyebrow">SHOT DESIGN</div><h2>{editingShotId?"Edit shot":"Tambah shot"}</h2></div><button type="button" className="icon-btn" onClick={()=>setShowShotForm(false)}><X size={18}/></button></div>
+            <label>Nama shot<input required value={shotForm.title} onChange={e=>setShotForm({...shotForm,title:e.target.value})} placeholder="Contoh: Siwan menoleh ke jendela"/></label>
+            <div className="form-row"><label>Framing<select value={shotForm.framing} onChange={e=>setShotForm({...shotForm,framing:e.target.value})}><option>Extreme wide shot</option><option>Wide shot</option><option>Full shot</option><option>Medium shot</option><option>Medium close-up</option><option>Close-up</option><option>Extreme close-up</option><option>Over-the-shoulder</option><option>Insert shot</option></select></label><label>Sudut kamera<select value={shotForm.angle} onChange={e=>setShotForm({...shotForm,angle:e.target.value})}><option>Eye-level</option><option>Low angle</option><option>High angle</option><option>Bird's-eye view</option><option>Worm's-eye view</option><option>Dutch angle</option><option>POV</option></select></label></div>
+            <div className="form-row"><label>Gerakan kamera<select value={shotForm.movement} onChange={e=>setShotForm({...shotForm,movement:e.target.value})}><option>Static</option><option>Slow push-in</option><option>Pull-back</option><option>Pan left</option><option>Pan right</option><option>Tilt up</option><option>Tilt down</option><option>Tracking</option><option>Handheld subtle</option><option>Dolly</option><option>Crane</option></select></label><label>Durasi<select value={shotForm.duration} onChange={e=>setShotForm({...shotForm,duration:e.target.value})}><option>2 detik</option><option>3 detik</option><option>5 detik</option><option>7 detik</option><option>10 detik</option><option>15 detik</option></select></label></div>
+            <label>Aksi visual<textarea rows="3" value={shotForm.action} onChange={e=>setShotForm({...shotForm,action:e.target.value})} placeholder="Gerakan karakter, ekspresi, interaksi dengan properti, blocking..."/></label><label>Dialog / suara<textarea rows="2" value={shotForm.dialogue} onChange={e=>setShotForm({...shotForm,dialogue:e.target.value})} placeholder="Dialog, voice-over, atau tanpa dialog..."/></label><label>Catatan shot<textarea rows="2" value={shotForm.notes} onChange={e=>setShotForm({...shotForm,notes:e.target.value})} placeholder="Fokus, depth of field, screen direction, transisi..."/></label>
+            <div className="form-actions"><button type="button" className="secondary-btn" onClick={()=>setShowShotForm(false)}>Batal</button><button type="submit" className="primary-btn"><ShieldCheck size={16}/> Simpan shot</button></div></form>}
         </section>
       </> : <>
         <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={() => setModal(true)}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
