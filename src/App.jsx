@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
 const makeCharacterId = () => `CHR-${Date.now().toString(36).toUpperCase()}`;
 const blank = { title: "", genre: "Romance + Drama", synopsis: "", duration: "60–90 detik", ratio: "16:9", visualStyle: "Cinematic realistis" };
 const blankCharacter = { name:"", role:"Tokoh utama", gender:"Pria", age:"30 tahun", face:"", hair:"", body:"", outfit:"", personality:"", details:"" };
+const blankLocation = { name:"", type:"Interior", time:"Siang", mood:"", architecture:"", lighting:"", palette:"", details:"" };
 const dateLabel = (n) => new Intl.DateTimeFormat("id-ID", { day:"numeric", month:"short", year:"numeric" }).format(new Date(n));
 
 function buildCharacterPrompts(c, style) {
@@ -29,6 +30,9 @@ export default function App() {
   const [characterForm, setCharacterForm] = useState(blankCharacter);
   const [editingId, setEditingId] = useState(null);
   const [showCharacterForm, setShowCharacterForm] = useState(false);
+  const [showLocationForm, setShowLocationForm] = useState(false);
+  const [locationForm, setLocationForm] = useState(blankLocation);
+  const [editingLocationId, setEditingLocationId] = useState(null);
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
@@ -89,6 +93,22 @@ export default function App() {
     const updated={...activeProject,characters:(activeProject.characters||[]).filter(x=>x.id!==c.id),updatedAt:Date.now()};
     await saveProject(updated); setActiveProject(updated); await refresh(); setNotice("Karakter dihapus.");
   }
+  async function saveLocation(e) {
+    e.preventDefault(); if (!activeProject || !locationForm.name.trim()) return;
+    const locations=[...(activeProject.locations||[])];
+    const item={...locationForm,id:editingLocationId||("LOC-"+Date.now().toString(36).toUpperCase()),updatedAt:Date.now()};
+    const index=locations.findIndex(x=>x.id===item.id); if(index>=0) locations[index]=item; else locations.push(item);
+    const updated={...activeProject,locations,updatedAt:Date.now()};
+    await saveProject(updated); setActiveProject(updated); await refresh(); setLocationForm(blankLocation); setEditingLocationId(null); setShowLocationForm(false); setNotice("Environment berhasil disimpan.");
+  }
+  async function deleteLocation(l) {
+    if(!confirm("Hapus lokasi "+l.name+"?")) return;
+    const updated={...activeProject,locations:(activeProject.locations||[]).filter(x=>x.id!==l.id),updatedAt:Date.now()};
+    await saveProject(updated); setActiveProject(updated); await refresh(); setNotice("Lokasi dihapus.");
+  }
+  function locationPrompt(l) {
+    return "Create a cinematic environment background plate ONLY, absolutely no people, no characters, no human silhouettes, no animals. Location: "+l.name+". Type: "+l.type+". Time: "+l.time+". Mood: "+l.mood+". Architecture and layout: "+l.architecture+". Lighting: "+l.lighting+". Color palette: "+l.palette+". Additional details: "+l.details+". Visual style: "+activeProject.visualStyle+", photorealistic cinematic production design, high detail, coherent spatial composition, realistic materials, professional film still, "+activeProject.ratio+" aspect ratio. Keep the environment empty and clean for later character compositing. No text, no watermark, no logos.";
+  }
   function copyText(value) { navigator.clipboard?.writeText(value).then(()=>setNotice("Prompt berhasil disalin.")).catch(()=>setNotice("Clipboard tidak tersedia. Salin prompt secara manual.")); }
 
   return <div className="app-shell">
@@ -118,7 +138,23 @@ export default function App() {
         {(activeProject.characters||[]).length ? <div className="character-list">{activeProject.characters.map(c=><article className="character-card" key={c.id}><div className="character-avatar"><UserRound size={25}/></div><div className="character-info"><div className="character-kicker">{c.role} · {c.gender} · {c.age}</div><h3>{c.name}</h3><p>{c.face || "Detail wajah belum diisi."}</p></div><div className="character-actions"><button className="icon-btn" onClick={()=>editCharacter(c)} aria-label="Edit karakter"><Pencil size={15}/></button><button className="icon-btn danger-icon" onClick={()=>deleteCharacter(c)} aria-label="Hapus karakter"><Trash2 size={15}/></button></div>
           <div className="prompt-output"><div className="prompt-title"><WandSparkles size={15}/> PROMPT CHARACTER SHEET</div>{buildCharacterPrompts(c,activeProject.visualStyle).map((p,i)=><details key={p.label} open={i===0}><summary>{p.label}</summary><p>{p.prompt}</p><button className="copy-btn" onClick={()=>copyText(p.prompt)}><Copy size={13}/> Salin prompt</button></details>)}</div>
         </article>)}</div> : <div className="empty"><div className="empty-icon"><UserRound size={27}/></div><h3>Belum ada karakter</h3><p>Tambahkan profil karakter pertama. Isi detail wajah dan ciri khusus sedetail mungkin untuk membantu menjaga konsistensi visual.</p><button className="secondary-btn" onClick={()=>setShowCharacterForm(true)}><Plus size={16}/> Tambah karakter</button></div>}
-        <section className="next-module"><span>BERIKUTNYA</span><b>Environment Studio</b><small>Modul pembuatan latar lokasi tanpa karakter akan ditambahkan pada pembaruan berikutnya.</small></section>
+        <section className="environment-studio" id="environment-studio">
+          <div className="module-head"><div><div className="eyebrow">MODULE 02 · ENVIRONMENT STUDIO</div><h2>Environment Studio</h2><p>Buat lokasi setiap adegan sebagai background plate tanpa karakter, lalu hasilkan prompt siap pakai.</p></div><div className="module-icon"><MapPin size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Environment continuity</b><span>Gunakan profil lokasi yang sama untuk semua shot di tempat yang sama. Kunci arsitektur, tata ruang, pencahayaan, palet warna, dan suasana.</span></div></div>
+          <div className="character-toolbar"><div><b>{(activeProject.locations||[]).length} lokasi</b><small> Tersimpan di proyek ini</small></div><button className="primary-btn" onClick={()=>{setLocationForm(blankLocation);setEditingLocationId(null);setShowLocationForm(true);}}><Plus size={16}/> Tambah lokasi</button></div>
+          {showLocationForm && <form className="character-form" onSubmit={saveLocation}>
+            <div className="modal-head"><div><div className="eyebrow">ENVIRONMENT PROFILE</div><h2>{editingLocationId?"Edit lokasi":"Lokasi baru"}</h2></div><button type="button" className="icon-btn" onClick={()=>setShowLocationForm(false)}><X size={18}/></button></div>
+            <label>Nama lokasi<input required value={locationForm.name} onChange={e=>setLocationForm({...locationForm,name:e.target.value})} placeholder="Contoh: Apartemen — ruang tamu"/></label>
+            <div className="form-row"><label>Tipe lokasi<select value={locationForm.type} onChange={e=>setLocationForm({...locationForm,type:e.target.value})}><option>Interior</option><option>Eksterior</option><option>Campuran</option></select></label><label>Waktu<select value={locationForm.time} onChange={e=>setLocationForm({...locationForm,time:e.target.value})}><option>Pagi</option><option>Siang</option><option>Sore</option><option>Malam</option><option>Dini hari</option></select></label></div>
+            <label>Suasana<input value={locationForm.mood} onChange={e=>setLocationForm({...locationForm,mood:e.target.value})} placeholder="Tenang, misterius, hangat, mencekam..."/></label>
+            <label>Arsitektur & tata ruang<textarea rows="2" value={locationForm.architecture} onChange={e=>setLocationForm({...locationForm,architecture:e.target.value})} placeholder="Ukuran ruang, posisi pintu/jendela, furnitur, material..."/></label>
+            <label>Pencahayaan<textarea rows="2" value={locationForm.lighting} onChange={e=>setLocationForm({...locationForm,lighting:e.target.value})} placeholder="Arah cahaya, sumber cahaya, intensitas, bayangan..."/></label>
+            <label>Palet warna<input value={locationForm.palette} onChange={e=>setLocationForm({...locationForm,palette:e.target.value})} placeholder="Charcoal, warm beige, muted blue..."/></label>
+            <label>Detail tambahan<textarea rows="2" value={locationForm.details} onChange={e=>setLocationForm({...locationForm,details:e.target.value})} placeholder="Properti khas, cuaca, tekstur, detail kontinuitas..."/></label>
+            <div className="form-actions"><button type="button" className="secondary-btn" onClick={()=>setShowLocationForm(false)}>Batal</button><button className="primary-btn" type="submit"><ShieldCheck size={16}/> Simpan lokasi</button></div>
+          </form>}
+          {(activeProject.locations||[]).length ? <div className="character-list">{activeProject.locations.map(l=><article className="character-card" key={l.id}><div className="character-avatar"><MapPin size={23}/></div><div className="character-info"><div className="character-kicker">{l.type} · {l.time}</div><h3>{l.name}</h3><p>{l.mood||"Suasana belum ditentukan."}</p></div><div className="character-actions"><button className="icon-btn" onClick={()=>{setLocationForm({...blankLocation,...l});setEditingLocationId(l.id);setShowLocationForm(true);}}><Pencil size={15}/></button><button className="icon-btn danger-icon" onClick={()=>deleteLocation(l)}><Trash2 size={15}/></button></div><div className="prompt-output"><div className="prompt-title"><WandSparkles size={15}/> PROMPT ENVIRONMENT TANPA KARAKTER</div><details open><summary>Background plate · {activeProject.ratio}</summary><p>{locationPrompt(l)}</p><button className="copy-btn" onClick={()=>copyText(locationPrompt(l))}><Copy size={13}/> Salin prompt</button></details></div></article>)}</div> : <div className="empty"><div className="empty-icon"><MapPin size={27}/></div><h3>Belum ada environment</h3><p>Tambahkan lokasi pertama untuk membuat latar adegan yang konsisten dan bebas karakter.</p><button className="secondary-btn" onClick={()=>{setLocationForm(blankLocation);setShowLocationForm(true);}}><Plus size={16}/> Buat environment pertama</button></div>}
+        </section>
       </> : <>
         <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={() => setModal(true)}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
         <section className="stats"><div className="stat-card"><span>PROYEK</span><strong>{projects.length.toString().padStart(2,"0")}</strong><small>Total tersimpan</small></div><div className="stat-card"><span>MODE</span><strong className="stat-word">LOCAL</strong><small>Data di perangkat</small></div><div className="stat-card"><span>VERSI</span><strong>2.0</strong><small>Character Studio</small></div></section>
