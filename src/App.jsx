@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -147,6 +147,54 @@ export default function App() {
     return "Create a "+activeProject.visualStyle+" cinematic film shot, "+activeProject.ratio+" aspect ratio. Scene: "+scene.title+". Location: "+(loc?loc.name:"unspecified")+". Environment continuity: "+(loc?[loc.architecture,loc.lighting,loc.palette,loc.details].join("; "):"maintain consistent set design")+". Scene time: "+scene.time+". Scene mood: "+scene.mood+". Scene summary: "+scene.summary+". Shot: "+shot.title+". Framing: "+shot.framing+". Camera angle: "+shot.angle+". Camera movement: "+shot.movement+". On-screen action: "+shot.action+". Dialogue: "+shot.dialogue+". Character identity references: "+chars+". Continuity notes: "+scene.continuity+" "+shot.notes+". Realistic anatomy, coherent screen direction, consistent character identity and wardrobe, cinematic composition, motivated lighting, no subtitles, no watermark.";
   }
 
+
+  function buildProductionPrompt(scene, shot) {
+    const location=(activeProject.locations||[]).find(x=>x.id===scene.locationId);
+    const characters=(activeProject.characters||[]).map(c=>[
+      "CHARACTER "+c.name, c.gender, "age "+c.age, "face "+c.face,
+      "hair "+c.hair, "body "+c.body, "wardrobe "+c.outfit,
+      "personality "+c.personality, "identity details "+c.details
+    ].join(", ")).join("\n");
+    return [
+      "RIKYPEE FILM STUDIO — CINEMATIC SHOT PROMPT",
+      "PROJECT: "+activeProject.title,
+      "GENRE: "+activeProject.genre,
+      "VISUAL STYLE: "+activeProject.visualStyle,
+      "ASPECT RATIO: "+activeProject.ratio,
+      "SCENE: "+scene.title,
+      "SCENE SUMMARY: "+scene.summary,
+      "SCENE MOOD: "+scene.mood,
+      "TIME: "+scene.time,
+      "LOCATION: "+(location?.name||"Not specified"),
+      "ENVIRONMENT TYPE: "+(location?.type||"Not specified"),
+      "ENVIRONMENT DESIGN: "+(location?.architecture||""),
+      "ENVIRONMENT LIGHTING: "+(location?.lighting||""),
+      "ENVIRONMENT PALETTE: "+(location?.palette||""),
+      "ENVIRONMENT DETAILS: "+(location?.details||""),
+      "SHOT: "+shot.title,
+      "SHOT SIZE / FRAMING: "+shot.framing,
+      "CAMERA ANGLE: "+shot.angle,
+      "CAMERA MOVEMENT: "+shot.movement,
+      "SHOT DURATION: "+shot.duration,
+      "ON-SCREEN ACTION: "+shot.action,
+      "DIALOGUE / AUDIO: "+shot.dialogue,
+      "CHARACTER IDENTITY REFERENCES:\n"+(characters||"No character profile provided."),
+      "CONTINUITY: "+scene.continuity+" "+shot.notes,
+      "VISUAL DIRECTION: photorealistic cinematic image, believable anatomy and physics, precise blocking, coherent screen direction, motivated lighting, controlled depth of field, consistent faces and wardrobe, detailed production design.",
+      "NEGATIVE: no identity drift, no wardrobe change, no extra people, no duplicate limbs, no distorted hands, no text, no subtitles, no watermark, no logos."
+    ].join("\n");
+  }
+  function exportPromptPack() {
+    const scenes=activeProject.scenes||[];
+    const prompts=scenes.flatMap((scene,si)=>(scene.shots||[]).map((shot,hi)=>"\n\n========== SCENE "+(si+1)+" / SHOT "+(hi+1)+" ==========\n\n"+buildProductionPrompt(scene,shot)));
+    if(!prompts.length){setNotice("Belum ada shot untuk diekspor.");return;}
+    const blob=new Blob([prompts.join("\n")],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob); const a=document.createElement("a");
+    a.href=url; a.download=(activeProject.title||"film-project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-prompt-pack.txt";
+    document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    setNotice("Prompt pack berhasil diekspor.");
+  }
+
   function copyText(value) { navigator.clipboard?.writeText(value).then(()=>setNotice("Prompt berhasil disalin.")).catch(()=>setNotice("Clipboard tidak tersedia. Salin prompt secara manual.")); }
 
   return <div className="app-shell">
@@ -213,6 +261,13 @@ export default function App() {
             <div className="form-row"><label>Gerakan kamera<select value={shotForm.movement} onChange={e=>setShotForm({...shotForm,movement:e.target.value})}><option>Static</option><option>Slow push-in</option><option>Pull-back</option><option>Pan left</option><option>Pan right</option><option>Tilt up</option><option>Tilt down</option><option>Tracking</option><option>Handheld subtle</option><option>Dolly</option><option>Crane</option></select></label><label>Durasi<select value={shotForm.duration} onChange={e=>setShotForm({...shotForm,duration:e.target.value})}><option>2 detik</option><option>3 detik</option><option>5 detik</option><option>7 detik</option><option>10 detik</option><option>15 detik</option></select></label></div>
             <label>Aksi visual<textarea rows="3" value={shotForm.action} onChange={e=>setShotForm({...shotForm,action:e.target.value})} placeholder="Gerakan karakter, ekspresi, interaksi dengan properti, blocking..."/></label><label>Dialog / suara<textarea rows="2" value={shotForm.dialogue} onChange={e=>setShotForm({...shotForm,dialogue:e.target.value})} placeholder="Dialog, voice-over, atau tanpa dialog..."/></label><label>Catatan shot<textarea rows="2" value={shotForm.notes} onChange={e=>setShotForm({...shotForm,notes:e.target.value})} placeholder="Fokus, depth of field, screen direction, transisi..."/></label>
             <div className="form-actions"><button type="button" className="secondary-btn" onClick={()=>setShowShotForm(false)}>Batal</button><button type="submit" className="primary-btn"><ShieldCheck size={16}/> Simpan shot</button></div></form>}
+        </section>
+
+        <section className="prompt-engine" id="prompt-engine">
+          <div className="module-head"><div><div className="eyebrow">MODULE 04 · PROMPT ENGINE</div><h2>Prompt Engine</h2><p>Konsol produksi prompt terpusat. Gabungkan profil karakter, lokasi, scene, dan shot menjadi prompt siap digunakan di generator visual pilihanmu.</p></div><div className="module-icon"><FileText size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Prompt consistency layer</b><span>Prompt menggabungkan data proyek dan detail continuity. Gunakan referensi gambar karakter dan environment saat menjalankan generator untuk menjaga konsistensi visual.</span></div></div>
+          <div className="character-toolbar"><div><b>{(activeProject.scenes||[]).length} scene · {(activeProject.scenes||[]).reduce((n,x)=>n+(x.shots||[]).length,0)} shot</b><small> Prompt siap dirakit</small></div><button className="primary-btn" onClick={exportPromptPack}><Download size={16}/> Ekspor semua prompt</button></div>
+          {(activeProject.scenes||[]).some(x=>(x.shots||[]).length>0) ? <div className="character-list">{activeProject.scenes.map((scene,si)=>(scene.shots||[]).length>0?<article className="character-card" key={scene.id}><div className="character-avatar"><FileText size={23}/></div><div className="character-info"><div className="character-kicker">SCENE {String(si+1).padStart(2,"0")} · {(scene.shots||[]).length} PROMPT</div><h3>{scene.title}</h3><p>{scene.summary||"Ringkasan scene belum tersedia."}</p></div><div className="prompt-output">{scene.shots.map((shot,hi)=><details key={shot.id}><summary>SHOT {String(hi+1).padStart(2,"0")} · {shot.title}</summary><p>{buildProductionPrompt(scene,shot)}</p><button className="copy-btn" onClick={()=>copyText(buildProductionPrompt(scene,shot))}><Copy size={13}/> Salin prompt lengkap</button></details>)}</div></article>:null))}</div> : <div className="empty"><div className="empty-icon"><FileText size={27}/></div><h3>Prompt belum tersedia</h3><p>Buat scene dan tambahkan minimal satu shot di Scene & Shot Builder. Prompt akan dirakit otomatis di sini.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
         </section>
       </> : <>
         <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={() => setModal(true)}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
