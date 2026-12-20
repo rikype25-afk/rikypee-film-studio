@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -148,6 +148,23 @@ export default function App() {
   }
 
 
+
+  function runQualityChecks() {
+    const chars=activeProject.characters||[], locations=activeProject.locations||[], scenes=activeProject.scenes||[];
+    const shots=scenes.flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
+    const checks=[
+      {name:"Profil karakter tersedia",ok:chars.length>0,detail:chars.length+" karakter terdaftar"},
+      {name:"Detail identitas karakter",ok:chars.length>0&&chars.every(c=>c.name&&c.face&&c.hair&&c.outfit),detail:"Nama, wajah, rambut, dan kostum harus diisi"},
+      {name:"Environment tersedia",ok:locations.length>0,detail:locations.length+" lokasi terdaftar"},
+      {name:"Detail environment",ok:locations.length>0&&locations.every(l=>l.name&&l.architecture&&l.lighting),detail:"Nama, arsitektur, dan pencahayaan lokasi"},
+      {name:"Scene tersedia",ok:scenes.length>0,detail:scenes.length+" scene terdaftar"},
+      {name:"Scene terhubung ke lokasi",ok:scenes.length>0&&scenes.every(sc=>locations.some(l=>l.id===sc.locationId)),detail:"Setiap scene harus memakai lokasi terdaftar"},
+      {name:"Shot tersedia",ok:shots.length>0,detail:shots.length+" shot terdaftar"},
+      {name:"Detail shot",ok:shots.length>0&&shots.every(x=>x.shot.title&&x.shot.action&&x.shot.framing&&x.shot.duration),detail:"Judul, aksi, framing, dan durasi wajib ada"}
+    ];
+    return checks;
+  }
+
   function buildProductionPrompt(scene, shot) {
     const location=(activeProject.locations||[]).find(x=>x.id===scene.locationId);
     const characters=(activeProject.characters||[]).map(c=>[
@@ -268,6 +285,12 @@ export default function App() {
           <div className="identity-note"><ShieldCheck size={18}/><div><b>Prompt consistency layer</b><span>Prompt menggabungkan data proyek dan detail continuity. Gunakan referensi gambar karakter dan environment saat menjalankan generator untuk menjaga konsistensi visual.</span></div></div>
           <div className="character-toolbar"><div><b>{(activeProject.scenes||[]).length} scene · {(activeProject.scenes||[]).reduce((n,x)=>n+(x.shots||[]).length,0)} shot</b><small> Prompt siap dirakit</small></div><button className="primary-btn" onClick={exportPromptPack}><Download size={16}/> Ekspor semua prompt</button></div>
           {(activeProject.scenes||[]).filter(scene=>(scene.shots||[]).length>0).length>0 ? <div className="character-list">{activeProject.scenes.filter(scene=>(scene.shots||[]).length>0).map((scene,si)=><article className="character-card" key={scene.id}><div className="character-avatar"><FileText size={23}/></div><div className="character-info"><div className="character-kicker">SCENE {String(si+1).padStart(2,"0")} · {(scene.shots||[]).length} PROMPT</div><h3>{scene.title}</h3><p>{scene.summary||"Ringkasan scene belum tersedia."}</p></div><div className="prompt-output">{scene.shots.map((shot,hi)=><details key={shot.id}><summary>SHOT {String(hi+1).padStart(2,"0")} · {shot.title}</summary><p>{buildProductionPrompt(scene,shot)}</p><button className="copy-btn" onClick={()=>copyText(buildProductionPrompt(scene,shot))}><Copy size={13}/> Salin prompt lengkap</button></details>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><FileText size={27}/></div><h3>Prompt belum tersedia</h3><p>Buat scene dan tambahkan minimal satu shot di Scene & Shot Builder. Prompt akan dirakit otomatis di sini.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
+        </section>
+
+        <section className="quality-control" id="quality-control">
+          <div className="module-head"><div><div className="eyebrow">MODULE 05 · QUALITY CONTROL</div><h2>Quality Control Studio</h2><p>Audit kesiapan data produksi sebelum prompt dipakai untuk membuat visual dan video.</p></div><div className="module-icon"><ClipboardCheck size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Pre-production quality gate</b><span>Pemeriksaan ini memvalidasi kelengkapan data proyek. Ini bukan pemeriksaan kemiripan wajah otomatis atau analisis hasil gambar/video.</span></div></div>
+          {(() => { const checks=runQualityChecks(); const passed=checks.filter(x=>x.ok).length; return <><div className="character-toolbar"><div><b>{passed} / {checks.length} pemeriksaan lolos</b><small> · {Math.round(passed/checks.length*100)}% kelengkapan</small></div><span className={passed===checks.length?"status-good":"status-warning"}>{passed===checks.length?"READY":"NEEDS REVIEW"}</span></div><div className="character-list">{checks.map((check,i)=><article className="character-card" key={check.name}><div className="character-avatar">{check.ok?<ShieldCheck size={22}/>:<ClipboardCheck size={22}/>}</div><div className="character-info"><h3>{check.name}</h3><p>{check.detail}</p></div><span className={check.ok?"status-good":"status-warning"}>{check.ok?"PASS":"REVIEW"}</span></article>)}</div><div className="prompt-output"><b>Catatan QA</b><p>{passed===checks.length?"Data dasar proyek lengkap. Lanjutkan pemeriksaan visual manual untuk wajah, kostum, properti, dan kontinuitas antar-shot.":"Lengkapi semua item berstatus REVIEW sebelum produksi visual. Pemeriksaan ini menilai data yang tersimpan, bukan kualitas output generator."}</p></div></>; })()}
         </section>
       </> : <>
         <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={() => setModal(true)}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
