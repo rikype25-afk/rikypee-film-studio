@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package, Scissors, ArrowUp, ArrowDown } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -143,6 +143,30 @@ export default function App() {
   async function deleteShot(scene, shot) {
     if(!confirm("Hapus shot "+shot.title+"?")) return;
     const scenes=(activeProject.scenes||[]).map(x=>x.id===scene.id?{...x,shots:(x.shots||[]).filter(y=>y.id!==shot.id)}:x); const updated={...activeProject,scenes,updatedAt:Date.now()}; await saveProject(updated); setActiveProject(updated); await refresh(); setNotice("Shot dihapus.");
+  }
+
+  function shotSeconds(shot) {
+    const match=String(shot.duration||"").match(/\d+(?:[.,]\d+)?/);
+    return match ? Number(match[0].replace(",",".")) : 0;
+  }
+  async function moveTimelineShot(sceneId, shotId, direction) {
+    const scenes=(activeProject.scenes||[]).map(scene=>{
+      if(scene.id!==sceneId) return scene;
+      const shots=[...(scene.shots||[])]; const index=shots.findIndex(shot=>shot.id===shotId); const target=index+direction;
+      if(index<0||target<0||target>=shots.length) return scene;
+      [shots[index],shots[target]]=[shots[target],shots[index]];
+      return {...scene,shots};
+    });
+    const updated={...activeProject,scenes,updatedAt:Date.now()};
+    await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Urutan shot pada timeline diperbarui.");
+  }
+  function exportTimeline() {
+    const rows=[["Scene","Urutan","Shot","Durasi","Framing","Aksi","Dialog"]];
+    (activeProject.scenes||[]).forEach(scene=>(scene.shots||[]).forEach((shot,index)=>rows.push([scene.title,index+1,shot.title,shot.duration,shot.framing,shot.action,shot.dialogue])));
+    const csv=rows.map(row=>row.map(value=>'"'+String(value||"").replace(/"/g,'""')+'"').join(",")).join("\\n");
+    const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-timeline-"+(activeProject.title||"project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".csv";link.click();URL.revokeObjectURL(url);
+    setNotice("Daftar timeline berhasil diekspor ke CSV.");
   }
   function shotPrompt(scene, shot) {
     const loc=(activeProject.locations||[]).find(x=>x.id===scene.locationId);
@@ -362,6 +386,22 @@ export default function App() {
             <button className="primary-btn submit-btn" type="submit" disabled={!assetFile}><ImagePlus size={16}/> Simpan asset</button>
           </form>
           {(activeProject.assets||[]).length ? <div className="asset-grid">{activeProject.assets.map(asset=><article className="asset-card" key={asset.id}><img src={asset.dataUrl} alt={asset.title}/><div className="asset-card-info"><span>{asset.category}</span><h3>{asset.title}</h3><p>{asset.notes||"Tidak ada catatan."}</p><small>{asset.width} × {asset.height} px</small><button className="copy-btn" onClick={()=>deleteAsset(asset)}><Trash2 size={13}/> Hapus asset</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><ImageIcon size={27}/></div><h3>Belum ada asset</h3><p>Unggah gambar referensi pertama untuk membangun pustaka visual proyek.</p></div>}
+        </section>
+
+
+        <section className="timeline-studio" id="timeline-studio">
+          <div className="module-head"><div><div className="eyebrow">MODULE 08 · EDITING & TIMELINE</div><h2>Editing & Timeline Studio</h2><p>Susun urutan shot, pantau estimasi durasi, dan ekspor daftar edit untuk tahap penyuntingan.</p></div><div className="module-icon"><Scissors size={24}/></div></div>
+          <div className="identity-note"><Clock3 size={18}/><div><b>Timeline assembly plan</b><span>Timeline ini mengatur urutan shot dan estimasi durasi berdasarkan data scene. Ini bukan editor video atau renderer; penyuntingan final dilakukan di aplikasi editing.</span></div></div>
+          {(() => {
+            const scenes=activeProject.scenes||[];
+            const allShots=scenes.flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
+            const total=allShots.reduce((sum,item)=>sum+shotSeconds(item.shot),0);
+            const formatTime=value=>{const min=Math.floor(value/60);const sec=Math.round(value%60);return min?min+"m "+String(sec).padStart(2,"0")+"s":sec+" detik";};
+            return <>
+              <div className="timeline-summary"><div><span>TOTAL ESTIMASI DURASI</span><strong>{formatTime(total)}</strong><small>{allShots.length} shot · {scenes.length} scene</small></div><button className="secondary-btn" onClick={exportTimeline}><Download size={15}/> Ekspor CSV</button></div>
+              {scenes.some(scene=>(scene.shots||[]).length) ? <div className="timeline-scenes">{scenes.filter(scene=>(scene.shots||[]).length).map((scene,sceneIndex)=><article className="timeline-scene" key={scene.id}><div className="timeline-scene-head"><div><span>SCENE {String(sceneIndex+1).padStart(2,"0")}</span><h3>{scene.title}</h3></div><small>{(scene.shots||[]).length} shot · {formatTime((scene.shots||[]).reduce((sum,shot)=>sum+shotSeconds(shot),0))}</small></div><div className="timeline-track">{scene.shots.map((shot,index)=>{const seconds=shotSeconds(shot);return <div className="timeline-item" key={shot.id}><div className="timeline-bar" style={{flexGrow:Math.max(1,seconds),flexBasis:0}}><b>{String(index+1).padStart(2,"0")}</b><span>{shot.title}</span><small>{shot.duration||"Durasi belum diisi"}</small></div><div className="timeline-controls"><button className="icon-btn" disabled={index===0} aria-label="Geser shot ke atas" onClick={()=>moveTimelineShot(scene.id,shot.id,-1)}><ArrowUp size={15}/></button><button className="icon-btn" disabled={index===scene.shots.length-1} aria-label="Geser shot ke bawah" onClick={()=>moveTimelineShot(scene.id,shot.id,1)}><ArrowDown size={15}/></button></div></div>;})}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Scissors size={27}/></div><h3>Timeline masih kosong</h3><p>Buat scene dan shot terlebih dahulu. Susunan shot akan tampil di sini secara otomatis.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
+            </>;
+          })()}
         </section>
 
         <section className="quality-control" id="quality-control">
