@@ -12,6 +12,57 @@ const blankCharacter = { name:"", role:"Tokoh utama", gender:"Pria", age:"30 tah
 const blankLocation = { name:"", type:"Interior", time:"Siang", mood:"", architecture:"", lighting:"", palette:"", details:"" };
 const blankScene = { title:"", locationId:"", time:"Siang", summary:"", mood:"", continuity:"" };
 const blankShot = { title:"", framing:"Medium shot", angle:"Eye-level", movement:"Static", action:"", dialogue:"", duration:"5 detik", notes:"" };
+const storyIdeaBank = {
+  "Romance + Drama": [
+    ["Surat yang Tak Pernah Terkirim","Seorang pemuda menemukan surat lama yang ditulis untuk seseorang yang kini bekerja bersamanya. Saat mereka semakin dekat, rahasia di balik surat itu mengubah hubungan keduanya."],
+    ["Satu Hari untuk Jatuh Cinta","Dua orang dengan sifat bertolak belakang terpaksa menghabiskan satu hari bersama. Pertengkaran kecil perlahan membuka luka dan harapan yang selama ini mereka sembunyikan."],
+    ["Di Balik Senyum Terakhir","Seorang perempuan ceria selalu hadir membantu orang lain, tetapi menyimpan keputusan besar tentang masa depannya. Seorang teman lama mulai menyadari perubahan sikapnya."],
+    ["Janji di Ujung Musim","Dua sahabat yang lama terpisah bertemu kembali sebelum salah satunya pindah jauh. Mereka harus menentukan apakah perasaan yang tertunda masih layak diperjuangkan."]
+  ],
+  "Mystery + Thriller": [
+    ["Pintu Kamar Nomor Tujuh","Seorang penjaga gedung menerima pesan dari kamar kosong yang tidak tercatat dalam denah. Setiap petunjuk justru mengarah pada kejadian yang pernah ia lupakan."],
+    ["Nama yang Hilang","Seorang jurnalis menemukan nama seseorang terhapus dari seluruh arsip kota. Ketika ia menyelidiki lebih jauh, orang-orang terdekatnya mulai menyangkal bahwa sosok itu pernah ada."],
+    ["Rekaman Pukul Dua","Sebuah rekaman keamanan memperlihatkan seseorang memasuki rumah yang terkunci dari dalam. Pemilik rumah mengenali sosok itu sebagai dirinya sendiri."],
+    ["Saksi Terakhir","Seorang saksi kecelakaan menerima foto baru yang membuktikan bahwa korban mungkin masih hidup. Ia harus mengungkap kebenaran sebelum bukti terakhir menghilang."]
+  ],
+  "Action": [
+    ["Operasi: Menit Terakhir","Seorang kurir biasa tanpa sengaja membawa perangkat yang diburu kelompok berbahaya. Dengan bantuan orang asing, ia harus mengantarkannya ke tempat aman."],
+    ["Kejaran Tanpa Nama","Seorang mantan atlet menjadi target setelah menyaksikan transaksi rahasia. Kemampuan lamanya menjadi satu-satunya cara untuk keluar dari kota."],
+    ["Kode Merah di Kota Tua","Gangguan sistem melumpuhkan pusat kota dan memicu kekacauan. Sekelompok kecil orang harus menembus zona berbahaya untuk menghentikan sumbernya."],
+    ["Satu Kesempatan","Seorang penyelamat menerima misi untuk mengevakuasi seseorang dari gedung yang terkunci. Namun targetnya ternyata menyimpan alasan untuk tidak pergi."]
+  ],
+  "Fantasy": [
+    ["Peta Menuju Langit Kedua","Seorang pembuat peta menemukan wilayah yang hanya muncul saat gerhana. Perjalanannya membuka rahasia tentang asal-usul dunia dan kekuatan dalam dirinya."],
+    ["Penjaga Api Terakhir","Di kerajaan yang kehilangan cahaya, seorang pemuda menemukan api kuno yang dianggap telah padam. Ia harus memilih antara menyelamatkan kerajaan atau keluarganya."],
+    ["Toko Barang Ajaib","Seorang penjaga toko mewarisi benda-benda yang menyimpan kenangan pemiliknya. Satu benda membawa pesan yang dapat mengubah masa depan kota."],
+    ["Gerbang di Hutan Sunyi","Dua sahabat menemukan gerbang menuju dunia lain di tengah hutan. Untuk pulang, mereka harus menyelesaikan janji yang telah dilupakan selama ratusan tahun."]
+  ],
+  "Horror": [
+    ["Jangan Menoleh ke Cermin","Seorang penghuni apartemen menyadari pantulan di cerminnya selalu bergerak sedikit lebih lambat. Keanehan itu semakin nyata setiap malam."],
+    ["Rumah yang Menyebut Nama","Sebuah keluarga pindah ke rumah tua yang selalu terdengar memanggil nama salah satu penghuninya. Suara itu mengetahui rahasia yang tidak pernah diceritakan."],
+    ["Lift ke Lantai Kosong","Seorang pekerja pulang larut malam dan mendapati lift berhenti di lantai yang tidak ada. Pintu yang terbuka memperlihatkan tempat yang terasa sangat dikenalnya."],
+    ["Foto Keluarga Terakhir","Sebuah foto lama berubah setiap kali dilihat, menampilkan sosok asing yang semakin dekat dengan kamera. Pemilik foto mulai kehilangan ingatan tentang keluarganya."]
+  ],
+  "Science Fiction": [
+    ["Pesan dari Hari Esok","Seorang teknisi menerima pesan suara dari dirinya sendiri pada masa depan. Pesan itu memperingatkan sebuah keputusan kecil yang akan mengubah kehidupan banyak orang."],
+    ["Kota Tanpa Mimpi","Di masa depan, mimpi manusia direkam dan disimpan sebagai data. Seorang analis menemukan satu mimpi yang tidak pernah dimiliki siapa pun."],
+    ["Protokol Kehidupan Kedua","Sebuah eksperimen pemulihan memori berhasil, tetapi subjeknya mengingat kehidupan orang lain. Tim peneliti harus mencari tahu siapa pemilik ingatan tersebut."],
+    ["Sinyal dari Bumi Lama","Koloni luar angkasa menerima sinyal dari Bumi yang seharusnya telah ditinggalkan. Seorang pilot menemukan bahwa pesan itu ditujukan khusus kepadanya."]
+  ],
+  "Dokumenter": [
+    ["Cerita di Balik Kota","Sebuah perjalanan merekam kehidupan orang-orang biasa yang menjaga tradisi dan perubahan di lingkungan mereka."],
+    ["Satu Hari, Banyak Perjuangan","Kamera mengikuti rutinitas beberapa pekerja dan memperlihatkan usaha yang sering tidak terlihat dalam kehidupan sehari-hari."],
+    ["Warisan yang Bertahan","Sebuah dokumenter menelusuri keterampilan keluarga yang diwariskan lintas generasi dan tantangan untuk mempertahankannya."],
+    ["Dari Ide Menjadi Karya","Perjalanan kreator lokal membangun karya dari keterbatasan alat, proses percobaan, hingga hasil akhir."]
+  ],
+  "Lainnya": [
+    ["Kesempatan Kedua","Sebuah keputusan sederhana mempertemukan beberapa orang dengan masa lalu yang belum selesai. Mereka harus menentukan arah baru sebelum kesempatan itu hilang."],
+    ["Di Persimpangan","Ketika rencana hidup berubah mendadak, seorang tokoh menemukan tujuan yang tidak pernah ia bayangkan sebelumnya."],
+    ["Rahasia di Balik Hari Biasa","Rutinitas sebuah kelompok berubah setelah sebuah penemuan kecil membuka persoalan yang lebih besar."],
+    ["Langkah Pertama","Seseorang memulai perjalanan baru dengan bekal terbatas dan menghadapi pilihan yang menguji keberanian serta keyakinannya."]
+  ]
+};
+
 const dateLabel = (n) => new Intl.DateTimeFormat("id-ID", { day:"numeric", month:"short", year:"numeric" }).format(new Date(n));
 
 function buildCharacterPrompts(c, style) {
@@ -59,6 +110,23 @@ export default function App() {
   useEffect(() => { refresh().catch(() => setNotice("Database lokal tidak dapat dibuka pada browser ini.")); }, []);
 
   const filtered = useMemo(() => projects.filter(p => `${p.title} ${p.genre}`.toLowerCase().includes(query.toLowerCase())), [projects]);
+
+  function generateProjectIdea() {
+    const pool=storyIdeaBank[form.genre] || storyIdeaBank["Lainnya"];
+    const used=new Set(projects.map(p=>p.title).concat(form.title||[]));
+    const available=pool.filter(item=>!used.has(item[0]));
+    const choices=available.length?available:pool;
+    const idea=choices[Math.floor(Math.random()*choices.length)];
+    setForm(current=>({...current,title:idea[0],synopsis:idea[1]}));
+  }
+
+  function openNewProject() {
+    setForm(current=>({...blank,genre:current.genre||blank.genre}));
+    setModal(true);
+    const pool=storyIdeaBank[form.genre] || storyIdeaBank["Lainnya"];
+    const idea=pool[Math.floor(Math.random()*pool.length)];
+    setForm(current=>({...blank,genre:current.genre||blank.genre,title:idea[0],synopsis:idea[1]}));
+  }
 
   async function createProject(e) {
     e.preventDefault();
@@ -663,7 +731,7 @@ export default function App() {
           {(() => { const checks=runQualityChecks(); const passed=checks.filter(x=>x.ok).length; return <><div className="character-toolbar"><div><b>{passed} / {checks.length} pemeriksaan lolos</b><small> · {Math.round(passed/checks.length*100)}% kelengkapan</small></div><span className={passed===checks.length?"status-good":"status-warning"}>{passed===checks.length?"READY":"NEEDS REVIEW"}</span></div><div className="character-list">{checks.map((check,i)=><article className="character-card" key={check.name}><div className="character-avatar">{check.ok?<ShieldCheck size={22}/>:<ClipboardCheck size={22}/>}</div><div className="character-info"><h3>{check.name}</h3><p>{check.detail}</p></div><span className={check.ok?"status-good":"status-warning"}>{check.ok?"PASS":"REVIEW"}</span></article>)}</div><div className="prompt-output"><b>Catatan QA</b><p>{passed===checks.length?"Data dasar proyek lengkap. Lanjutkan pemeriksaan visual manual untuk wajah, kostum, properti, dan kontinuitas antar-shot.":"Lengkapi semua item berstatus REVIEW sebelum produksi visual. Pemeriksaan ini menilai data yang tersimpan, bukan kualitas output generator."}</p></div></>; })()}
         </section>
       </> : <>
-        <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={() => setModal(true)}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
+        <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={openNewProject}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
         <section className="stats"><div className="stat-card"><span>PROYEK</span><strong>{projects.length.toString().padStart(2,"0")}</strong><small>Total tersimpan</small></div><div className="stat-card"><span>MODE</span><strong className="stat-word">LOCAL</strong><small>Data di perangkat</small></div><div className="stat-card"><span>VERSI</span><strong>2.0</strong><small>Character Studio</small></div></section>
         <section className="section-head"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Proyek film</h2></div><button className="icon-btn" aria-label="Buat proyek" onClick={() => setModal(true)}><Plus size={19}/></button></section>
         <div className="searchbar"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari judul atau genre proyek..."/></div>
@@ -674,6 +742,6 @@ export default function App() {
     </main>
     <footer>RIKYPEE FILM STUDIO <span>·</span> BUILT FOR STORYTELLERS</footer>
     {notice && <div className="toast" role="status">{notice}<button onClick={()=>setNotice("")} aria-label="Tutup notifikasi"><X size={15}/></button></div>}
-    {modal && <div className="modal-backdrop" onClick={()=>setModal(false)}><form className="modal" onSubmit={createProject} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><div className="eyebrow">NEW PRODUCTION</div><h2>Buat proyek film</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X size={18}/></button></div><label>Judul proyek<input autoFocus required maxLength="80" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Contoh: The Silent Patient"/></label><label>Genre<select value={form.genre} onChange={e=>setForm({...form,genre:e.target.value})}><option>Romance + Drama</option><option>Mystery + Thriller</option><option>Action</option><option>Fantasy</option><option>Horror</option><option>Science Fiction</option><option>Dokumenter</option><option>Lainnya</option></select></label><label>Sinopsis<textarea rows="3" maxLength="500" value={form.synopsis} onChange={e=>setForm({...form,synopsis:e.target.value})} placeholder="Ringkasan cerita..."/></label><div className="form-row"><label>Durasi<select value={form.duration} onChange={e=>setForm({...form,duration:e.target.value})}><option>15–30 detik</option><option>30–60 detik</option><option>60–90 detik</option><option>2–5 menit</option><option>5–10 menit</option><option>10+ menit</option></select></label><label>Rasio<select value={form.ratio} onChange={e=>setForm({...form,ratio:e.target.value})}><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>2.39:1</option></select></label></div><label>Gaya visual<select value={form.visualStyle} onChange={e=>setForm({...form,visualStyle:e.target.value})}><option>Cinematic realistis</option><option>Anime cinematic</option><option>3D stylized</option><option>Documentary</option></select></label><button className="primary-btn submit-btn" type="submit"><Plus size={17}/> Simpan proyek</button></form></div>}
+    {modal && <div className="modal-backdrop" onClick={()=>setModal(false)}><form className="modal" onSubmit={createProject} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><div className="eyebrow">NEW PRODUCTION</div><h2>Buat proyek film</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X size={18}/></button></div><label>Genre<select value={form.genre} onChange={e=>setForm({...form,genre:e.target.value})}><option>Romance + Drama</option><option>Mystery + Thriller</option><option>Action</option><option>Fantasy</option><option>Horror</option><option>Science Fiction</option><option>Dokumenter</option><option>Lainnya</option></select></label><button type="button" className="secondary-btn idea-generate-btn" onClick={generateProjectIdea}><WandSparkles size={16}/> Generate Ide Cerita</button><label>Judul proyek<input autoFocus required maxLength="80" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Judul otomatis, bisa diedit"/></label><label>Sinopsis<textarea rows="3" maxLength="500" value={form.synopsis} onChange={e=>setForm({...form,synopsis:e.target.value})} placeholder="Sinopsis otomatis, bisa diedit..."/></label><div className="form-row"><label>Durasi<select value={form.duration} onChange={e=>setForm({...form,duration:e.target.value})}><option>15–30 detik</option><option>30–60 detik</option><option>60–90 detik</option><option>2–5 menit</option><option>5–10 menit</option><option>10+ menit</option></select></label><label>Rasio<select value={form.ratio} onChange={e=>setForm({...form,ratio:e.target.value})}><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option><option>2.39:1</option></select></label></div><label>Gaya visual<select value={form.visualStyle} onChange={e=>setForm({...form,visualStyle:e.target.value})}><option>Cinematic realistis</option><option>Anime cinematic</option><option>3D stylized</option><option>Documentary</option></select></label><button className="primary-btn submit-btn" type="submit"><Plus size={17}/> Simpan proyek</button></form></div>}
   </div>;
 }
