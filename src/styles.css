@@ -33,3 +33,11 @@
 .asset-card-info p{font-size:10px;line-height:1.5;color:var(--muted);margin:0}
 .asset-card-info small{font-size:9px;color:var(--muted)}
 .asset-upload-preview{display:block;width:100%;max-height:260px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#100d18}
+
+
+/* Editing & Timeline Studio */
+.timeline-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px;border:1px solid var(--line);border-radius:15px;background:var(--panel);margin:15px 0}
+.timeline-summary>div{display:grid;gap:5px}.timeline-summary span{font-size:9px;letter-spacing:1.2px;color:var(--muted)}.timeline-summary strong{font:600 25px 'Space Grotesk';color:var(--purple)}.timeline-summary small{font-size:10px;color:var(--muted)}
+.timeline-scenes{display:grid;gap:14px}.timeline-scene{padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}.timeline-scene-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.timeline-scene-head>div{min-width:0}.timeline-scene-head span{font-size:8px;letter-spacing:1.4px;color:var(--coral)}.timeline-scene-head h3{font:600 16px 'Space Grotesk';margin:5px 0 0;overflow-wrap:anywhere}.timeline-scene-head small{font-size:9px;color:var(--muted);white-space:nowrap}
+.timeline-track{display:grid;gap:8px}.timeline-item{display:flex;align-items:stretch;gap:8px;min-width:0}.timeline-bar{min-width:0;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:9px 11px;border-left:3px solid var(--purple);border-radius:8px;background:linear-gradient(100deg,#342547,#251d31)}.timeline-bar b{font-size:8px;color:var(--coral);letter-spacing:1px}.timeline-bar span{font-size:11px;font-weight:700;overflow-wrap:anywhere}.timeline-bar small{font-size:9px;color:#b7a9c1}.timeline-controls{display:flex;flex-direction:column;justify-content:center;gap:4px}.timeline-controls .icon-btn{width:31px;height:29px;border-radius:8px}.timeline-controls .icon-btn:disabled{opacity:.3;cursor:not-allowed}
+@media(max-width:430px){.timeline-summary{align-items:flex-start;flex-direction:column}.timeline-summary .secondary-btn{width:100%}.timeline-scene{padding:11px}.timeline-scene-head{align-items:flex-start;flex-direction:column;gap:5px}}
