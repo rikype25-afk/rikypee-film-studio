@@ -149,6 +149,20 @@ export default function App() {
 
 
 
+
+  async function updateShotProductionStatus(sceneId, shotId, status) {
+    const scenes=(activeProject.scenes||[]).map(scene=>scene.id!==sceneId?scene:{...scene,shots:(scene.shots||[]).map(shot=>shot.id!==shotId?shot:{...shot,productionStatus:status,updatedAt:Date.now()})});
+    const updated={...activeProject,scenes,updatedAt:Date.now()};
+    await saveProject(updated); setActiveProject(updated); await refresh();
+    setNotice("Status produksi shot diperbarui.");
+  }
+  async function updateShotProductionNote(sceneId, shotId, note) {
+    const scenes=(activeProject.scenes||[]).map(scene=>scene.id!==sceneId?scene:{...scene,shots:(scene.shots||[]).map(shot=>shot.id!==shotId?shot:{...shot,productionNote:note,updatedAt:Date.now()})});
+    const updated={...activeProject,scenes,updatedAt:Date.now()};
+    await saveProject(updated); setActiveProject(updated); await refresh();
+    setNotice("Catatan produksi tersimpan.");
+  }
+
   function runQualityChecks() {
     const chars=activeProject.characters||[], locations=activeProject.locations||[], scenes=activeProject.scenes||[];
     const shots=scenes.flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
@@ -285,6 +299,21 @@ export default function App() {
           <div className="identity-note"><ShieldCheck size={18}/><div><b>Prompt consistency layer</b><span>Prompt menggabungkan data proyek dan detail continuity. Gunakan referensi gambar karakter dan environment saat menjalankan generator untuk menjaga konsistensi visual.</span></div></div>
           <div className="character-toolbar"><div><b>{(activeProject.scenes||[]).length} scene · {(activeProject.scenes||[]).reduce((n,x)=>n+(x.shots||[]).length,0)} shot</b><small> Prompt siap dirakit</small></div><button className="primary-btn" onClick={exportPromptPack}><Download size={16}/> Ekspor semua prompt</button></div>
           {(activeProject.scenes||[]).filter(scene=>(scene.shots||[]).length>0).length>0 ? <div className="character-list">{activeProject.scenes.filter(scene=>(scene.shots||[]).length>0).map((scene,si)=><article className="character-card" key={scene.id}><div className="character-avatar"><FileText size={23}/></div><div className="character-info"><div className="character-kicker">SCENE {String(si+1).padStart(2,"0")} · {(scene.shots||[]).length} PROMPT</div><h3>{scene.title}</h3><p>{scene.summary||"Ringkasan scene belum tersedia."}</p></div><div className="prompt-output">{scene.shots.map((shot,hi)=><details key={shot.id}><summary>SHOT {String(hi+1).padStart(2,"0")} · {shot.title}</summary><p>{buildProductionPrompt(scene,shot)}</p><button className="copy-btn" onClick={()=>copyText(buildProductionPrompt(scene,shot))}><Copy size={13}/> Salin prompt lengkap</button></details>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><FileText size={27}/></div><h3>Prompt belum tersedia</h3><p>Buat scene dan tambahkan minimal satu shot di Scene & Shot Builder. Prompt akan dirakit otomatis di sini.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
+        </section>
+
+
+        <section className="production-workspace" id="production-workspace">
+          <div className="module-head"><div><div className="eyebrow">MODULE 06 · PRODUCTION WORKSPACE</div><h2>Production Tracker</h2><p>Pantau progres setiap shot dari perencanaan hingga persetujuan akhir.</p></div><div className="module-icon"><Clapperboard size={24}/></div></div>
+          {(() => {
+            const shots=(activeProject.scenes||[]).flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
+            const stages=[{id:"planned",label:"Direncanakan"},{id:"prompt-ready",label:"Prompt siap"},{id:"generated",label:"Visual dibuat"},{id:"approved",label:"Disetujui"},{id:"revision",label:"Perlu revisi"}];
+            const count=id=>shots.filter(x=>(x.shot.productionStatus||"planned")===id).length;
+            const done=count("approved");
+            return <>
+              <div className="production-summary"><div><span>PROGRES DISETUJUI</span><strong>{shots.length?Math.round(done/shots.length*100):0}%</strong><div className="progress-track"><i style={{width:(shots.length?done/shots.length*100:0)+"%"}}/></div><small>{done} dari {shots.length} shot disetujui</small></div><div className="production-stage-grid">{stages.map(stage=><div className="production-stage" key={stage.id}><strong>{count(stage.id)}</strong><span>{stage.label}</span></div>)}</div></div>
+              {shots.length ? <div className="production-shot-list">{shots.map(({scene,shot},index)=><article className="production-shot" key={shot.id}><div className="production-shot-top"><div><div className="character-kicker">{scene.title} · SHOT {String(index+1).padStart(2,"0")}</div><h3>{shot.title}</h3><p>{shot.framing} · {shot.duration}</p></div><span className={"production-status status-"+(shot.productionStatus||"planned")}>{stages.find(s=>s.id===(shot.productionStatus||"planned"))?.label||"Direncanakan"}</span></div><label>Status produksi<select value={shot.productionStatus||"planned"} onChange={e=>updateShotProductionStatus(scene.id,shot.id,e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Catatan / revisi<textarea rows="2" defaultValue={shot.productionNote||""} key={shot.id+"-"+(shot.productionNote||"")} placeholder="Contoh: perbaiki ekspresi, samakan kostum dengan reference..." onBlur={e=>{if(e.target.value!==(shot.productionNote||"")) updateShotProductionNote(scene.id,shot.id,e.target.value);}}/></label></article>)}</div> : <div className="empty"><div className="empty-icon"><Clapperboard size={27}/></div><h3>Belum ada shot untuk dilacak</h3><p>Tambahkan scene dan shot terlebih dahulu. Semua shot akan muncul otomatis di Production Tracker.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
+            </>;
+          })()}
         </section>
 
         <section className="quality-control" id="quality-control">
