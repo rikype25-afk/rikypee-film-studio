@@ -62,6 +62,6 @@ export default function BrowserGpuStatus() {
       <p style={{ margin: "6px 0", color: "var(--text, inherit)", fontSize: 13, lineHeight: 1.5 }}>{result.detail}</p>
       {result.device && <div style={{ fontSize: 12, color: "var(--muted, #777)", lineHeight: 1.6 }}>{result.device}{result.limits && " · " + result.limits}{result.memory && " · " + result.memory}</div>}
     </div>}
-    <p style={{ margin: "10px 0 0", fontSize: 12, opacity: .65, lineHeight: 1.5 }}>Pemeriksaan ini hanya mengecek akses GPU browser. Generator AI lokal belum diaktifkan pada tahap ini.</p>
+    <p style={{ margin: "10px 0 0", fontSize: 12, opacity: .65, lineHeight: 1.5 }}>Pemeriksaan ini hanya mengecek akses GPU browser. Untuk memastikan kompatibilitas model, lanjutkan dengan tombol Muat model AI pada bagian generator.</p>
   </section>;
 }
