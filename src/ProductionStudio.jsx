@@ -68,7 +68,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
           const durationSeconds=item.duration?(durationParts.length>1?durationParts[0]*60+durationParts[1]:durationParts[0]):0;
           if(durationSeconds>0){const stopTimer=setTimeout(()=>element.pause(),(Math.max(0,startSeconds)+durationSeconds)*1000);audioTimers.push(stopTimer);}
         });
-        destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+        if(!audioElement)audioDestination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
       }
       const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
       recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:quality==="1080"?6500000:3500000}:undefined);
