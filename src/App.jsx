@@ -590,8 +590,6 @@ export default function App() {
         <button className="back-btn" onClick={()=>setActiveProject(null)}><ArrowLeft size={16}/> Kembali ke proyek</button>
         <section className="workspace-hero"><div className="eyebrow"><Clapperboard size={13}/> PROJECT SETUP</div><h1>{activeProject.title}</h1><p>Mulai pembangunan ulang proyek dengan menyiapkan aset karakter dan lokasi terlebih dahulu.</p><div className="workspace-tags"><span>{activeProject.ratio}</span><span>{activeProject.visualStyle}</span></div></section>
         <CharacterLocationWizard project={activeProject} onSave={async updated=>{await saveProject(updated);setActiveProject(updated);await refresh();}} onNotice={setNotice}/>
-      </>put generator."}</p></div></>; })()}
-        </section>
       </> : <>
         <section className="hero"><div className="eyebrow"><Sparkles size={13}/> MOBILE PRODUCTION WORKSPACE</div><h1>Wujudkan cerita.<br/><em>Bangun sinema.</em></h1><p>Ruang kerja produksi film AI yang terstruktur, dari pengembangan proyek hingga shot terakhir.</p><button className="primary-btn" onClick={openNewProject}><Plus size={18}/> Buat proyek baru</button><div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div></section>
         <section className="stats"><div className="stat-card"><span>PROYEK</span><strong>{projects.length.toString().padStart(2,"0")}</strong><small>Total tersimpan</small></div><div className="stat-card"><span>MODE</span><strong className="stat-word">LOCAL</strong><small>Data di perangkat</small></div><div className="stat-card"><span>VERSI</span><strong>2.0</strong><small>Character Studio</small></div></section>
