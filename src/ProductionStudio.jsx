@@ -33,8 +33,8 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     }
     setClips(next);await persist(next,audio);onNotice?.("Media berhasil ditambahkan ke timeline.");
   }
-  async function removeClip(id){const next=clips.filter(x=>x.id!==id);setClips(next);await persist(next,audio);}
-  async function moveClip(index,delta){const next=[...clips];const target=index+delta;if(target<0||target>=next.length)return;[next[index],next[target]]=[next[target],next[index]];setClips(next);await persist(next,audio);}
+  async function removeClip(id){const removedIndex=clips.findIndex(x=>x.id===id);const next=clips.filter(x=>x.id!==id);setClips(next);setPreviewIndex(current=>{if(!next.length)return 0;if(current>removedIndex)return current-1;if(current===removedIndex)return Math.min(removedIndex,next.length-1);return current;});await persist(next,audio);}
+  async function moveClip(index,delta){const next=[...clips];const target=index+delta;if(target<0||target>=next.length)return;[next[index],next[target]]=[next[target],next[index]];setClips(next);setPreviewIndex(current=>current===index?target:current===target?index:current);await persist(next,audio);}
   async function updateDuration(id,value){const next=clips.map(c=>c.id===id?{...c,duration:seconds(value)}:c);setClips(next);await persist(next,audio);}
   async function addAudio(file){if(!file)return;if(file.size>20*1024*1024){onNotice?.("Audio maksimal 20 MB.");return;}const item={name:file.name,dataUrl:await readFile(file),type:file.type};setAudio(item);await persist(clips,item);}
   const total=clips.reduce((sum,c)=>sum+seconds(c.duration),0);
