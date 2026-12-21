@@ -12,7 +12,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState(0);
   const [previewIndex,setPreviewIndex]=useState(0);
-  const [quality,setQuality]=useState("720");
+  const [quality,setQuality]=useState("1080");
   const [ratio,setRatio]=useState(project.ratio==="9:16"?"9:16":"16:9");
   const [status,setStatus]=useState("");
   const canvasRef=useRef(null);
@@ -45,7 +45,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
     setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
     const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;
+    const stream=canvas.captureStream(30);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;
     try{
       if(audio?.dataUrl){
         audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
@@ -67,7 +67,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
         const duration=seconds(clip.duration)*1000;const start=performance.now();
         while(performance.now()-start<duration&&!stopRef.current){
           if(clip.type==="video"&&source.ended){source.currentTime=0;await source.play().catch(()=>{});}
-          drawCover(source);await new Promise(res=>setTimeout(res,1000/24));
+          drawCover(source);await new Promise(res=>setTimeout(res,1000/30));
           const local=Math.min(1,(performance.now()-start)/duration);setProgress(Math.round(((elapsed+local*seconds(clip.duration))/Math.max(total,1))*100));
         }
         elapsed+=seconds(clip.duration);if(clip.type==="video")source.pause();activeSource=null;
@@ -90,18 +90,31 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
     finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}try{if(activeSource instanceof HTMLVideoElement){activeSource.pause();activeSource.removeAttribute("src");activeSource.load();}else if(activeSource instanceof HTMLImageElement){activeSource.src="";}}catch{}try{if(ffmpegRef.current?.isLoaded()){for(const file of ["input.webm","output.mp4"]){try{ffmpegRef.current.FS("unlink",file);}catch{}}}}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();try{await audioContext?.close();}catch{}setBusy(false);}
   }
-  const promptFor=({scene,shot})=>[
-    "CINEMATIC AI VIDEO PROMPT", "PROJECT: "+project.title,"SCENE: "+scene.title,"SHOT: "+shot.title,
-    "ACTION: "+(shot.action||shot.description||""),"FRAMING: "+(shot.framing||shot.shotSize||"cinematic composition"),
-    "CAMERA: "+(shot.cameraAngle||"eye-level")+" · "+(shot.cameraMovement||"smooth controlled movement"),
-    "DURATION: "+seconds(shot.duration)+" seconds","STYLE: "+(project.visualStyle||"Cinematic realistis"),
-    "CONTINUITY: preserve the exact character identity, face, hairstyle, wardrobe, props, environment layout and lighting from the supplied reference images.",
-    "MOTION: natural believable human movement, stable anatomy, coherent physics, subtle expressions, no sudden camera changes.",
-    "NEGATIVE: no identity drift, no wardrobe changes, no extra people, no deformed hands, no flicker, no text, no watermark."
-  ].join("\n");
+  const promptFor=({scene,shot})=>{
+    const location=(project.locations||[]).find(item=>item.id===scene.locationId);
+    const characterLines=(project.characters||[]).map(item=>`- ${item.name}: ${item.gender||""}, ${item.age||""}; face ${item.face||"match reference"}; hair ${item.hair||"match reference"}; outfit ${item.outfit||"match reference"}; identity lock ${item.details||"preserve exact uploaded character reference"}; reference file ${item.referenceFile||"use attached character reference"}.`).join("\n");
+    return [
+      "CINEMATIC IMAGE-TO-VIDEO PROMPT",
+      "PROJECT: "+project.title,
+      "GENRE / STORY: "+project.genre+" · "+(project.synopsis||"Follow the established story."),
+      "SCENE: "+scene.title+" · "+(scene.summary||""),
+      "SHOT: "+shot.title,
+      "CHARACTER REFERENCES (attach the matching reference images):\n"+(characterLines||"Use the character reference images supplied with this shot."),
+      "LOCATION REFERENCE: "+(location?.name||"Use the scene location reference")+" · "+(location?.details||location?.architecture||"Preserve the supplied environment image and layout.")+" · reference file "+(location?.referenceFile||"attach the matching location image")+".",
+      "ACTION: "+(shot.action||shot.description||"Show a restrained, believable action that advances the scene."),
+      "FRAMING: "+(shot.framing||shot.shotSize||"cinematic composition"),
+      "CAMERA: "+(shot.angle||shot.cameraAngle||"eye-level")+"; movement: "+(shot.movement||shot.cameraMovement||"slow controlled push-in")+".",
+      "SCENE MOOD: "+(scene.mood||"cinematic")+"; time: "+(scene.time||"as in reference")+".",
+      "DURATION: "+seconds(shot.duration)+" seconds. Generate one continuous shot, not a montage.",
+      "VISUAL STYLE: "+(project.visualStyle||"Cinematic realistis")+", photorealistic cinematic drama, natural skin texture, controlled depth of field, physically plausible lighting.",
+      "MOTION DIRECTION: subtle breathing, natural blinking, restrained facial micro-expressions, realistic body mechanics, coherent hair and fabric motion. Keep movement small and stable. Camera motion must be smooth and consistent.",
+      "CONTINUITY LOCK: preserve exact face geometry, age, skin tone, hairstyle, wardrobe, body proportions, props, screen direction, environment layout, time of day and lighting from all attached reference images. Do not redesign any subject or location.",
+      "NEGATIVE: no identity drift, no face morphing, no wardrobe or hairstyle changes, no extra people, no duplicated limbs, no deformed hands, no flicker, no jitter, no sudden zoom, no camera cut, no text, no subtitles, no watermark."
+    ].join("\n");
+  };
   return <section className="production-studio" id="production-studio">
-    <div className="module-head"><div><div className="eyebrow">MODULE 13 · CINEMATIC PRODUCTION</div><h2>AI Video & Render Studio</h2><p>Siapkan prompt video per shot, susun klip, tambahkan audio, dan render langsung dari browser.</p></div><div className="module-icon"><Film size={24}/></div></div>
-    <div className="engine-status-grid"><div className="engine-status"><Sparkles size={18}/><b>AI Video Generation</b><span>Prompt siap digunakan · model AI eksternal belum terhubung</span><small>Unggah hasil generasi AI ke timeline untuk diedit.</small></div><div className="engine-status"><Clapperboard size={18}/><b>Browser Render Engine</b><span className="engine-ready"><CheckCircle2 size={13}/> Aktif</span><small>Render memakai Canvas + MediaRecorder perangkat.</small></div></div>
+    <div className="module-head"><div><div className="eyebrow">MODULE 13 · IMAGE-TO-VIDEO WORKFLOW</div><h2>AI Video & Render Studio</h2><p>Workflow B: siapkan prompt image-to-video per shot, lampirkan gambar referensi, impor hasil generasi, lalu susun dan render.</p></div><div className="module-icon"><Film size={24}/></div></div>
+    <div className="engine-status-grid"><div className="engine-status"><Sparkles size={18}/><b>AI Video Generation</b><span>Prompt siap digunakan · model AI eksternal belum terhubung</span><small>Unggah hasil generasi AI ke timeline untuk diedit.</small></div><div className="engine-status"><Clapperboard size={18}/><b>Browser Render Engine</b><span className="engine-ready"><CheckCircle2 size={13}/> Aktif</span><small>Render browser memakai Canvas + MediaRecorder pada target 30 FPS.</small></div></div>
     <div className="production-subhead"><div><h3>AI Video Prompt Queue</h3><p>Prompt disusun otomatis dari shot yang sudah dibuat.</p></div><span>{allShots.length} SHOT</span></div>
     {allShots.length?<div className="video-prompt-list">{allShots.map(({scene,shot},i)=><article className="video-prompt-card" key={shot.id}><div><b>{String(i+1).padStart(2,"0")} · {shot.title||"Shot tanpa judul"}</b><small>{scene.title} · {seconds(shot.duration)} detik</small></div><button className="secondary-btn small" onClick={()=>{navigator.clipboard?.writeText(promptFor({scene,shot}));onNotice?.("Prompt video disalin.");}}><Copy size={14}/> Salin prompt</button><label className="upload-video-btn"><Upload size={14}/> Tambah hasil video/gambar<input hidden type="file" accept="image/*,video/*" onChange={e=>importMedia(e.target.files,shot.id)}/></label></article>)}</div>:<div className="empty compact-empty">Belum ada shot. Buat shot terlebih dahulu.</div>}
     <div className="production-subhead"><div><h3>Timeline Editor</h3><p>Susun media sesuai urutan cerita. File disimpan dalam data proyek lokal.</p></div><span>{clips.length} KLIP · {total} DETIK</span></div>
@@ -109,8 +122,8 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     {audio&&<div className="audio-attached"><Music2 size={15}/><span>{audio.name}</span><button className="copy-btn" onClick={async()=>{setAudio(null);await persist(clips,null);}}>Hapus audio</button></div>}
     {activeClip&&<div className="clip-preview-panel"><div className="clip-preview-heading"><b>Preview Monitor</b><span>{activeClip.name}</span></div><div className="clip-preview-stage">{activeClip.type==="image"?<img src={activeClip.dataUrl} alt={"Preview "+activeClip.name}/>:<video key={activeClip.id} src={activeClip.dataUrl} controls playsInline preload="metadata"/>}</div><small>Pratinjau media terpilih · {activeClip.type.toUpperCase()} · {seconds(activeClip.duration)} detik pada timeline</small></div>}
     <div className="timeline-clip-list">{clips.length?clips.map((clip,i)=><article className={"timeline-clip "+(previewIndex===i?"selected":"")} key={clip.id} onClick={()=>setPreviewIndex(i)}><div className="clip-thumb">{clip.type==="image"?<img src={clip.dataUrl} alt="Preview klip"/>:<video src={clip.dataUrl} muted playsInline/>}</div><div className="clip-info"><b>{i+1}. {clip.name}</b><small>{clip.type.toUpperCase()} {clip.shotId?"· Terhubung ke shot":""}</small><label>Durasi (detik)<input type="number" min="1" max="120" value={clip.duration} onChange={e=>updateDuration(clip.id,e.target.value)} onClick={e=>e.stopPropagation()}/></label></div><div className="clip-actions"><button className="icon-btn" disabled={i===0} onClick={e=>{e.stopPropagation();moveClip(i,-1)}} aria-label="Geser ke atas">↑</button><button className="icon-btn" disabled={i===clips.length-1} onClick={e=>{e.stopPropagation();moveClip(i,1)}} aria-label="Geser ke bawah">↓</button><button className="icon-btn danger" onClick={e=>{e.stopPropagation();removeClip(clip.id)}} aria-label="Hapus klip"><Trash2 size={15}/></button></div></article>):<div className="empty compact-empty"><Upload size={22}/><b>Timeline masih kosong</b><span>Tambahkan gambar atau video hasil produksi untuk mulai menyusun film.</span></div>}</div>
-    <div className="render-panel"><div><b>Final Video Render</b><span>Output {canvasSize[0]} × {canvasSize[1]} · 24 fps · estimasi {total} detik</span><small>Output akhir diprioritaskan MP4. Jika browser menghasilkan WebM, studio mencoba mengonversinya ke MP4 menggunakan FFmpeg WebAssembly. Konversi membutuhkan memori dan koneksi untuk memuat engine.</small></div><button className="primary-btn" disabled={busy||!clips.length} onClick={render}>{busy?<><span className="spinner"/> Rendering {progress}%</>:<><Film size={16}/> Render & Download</>}</button>{busy&&<button className="secondary-btn" onClick={()=>{stopRef.current=true;}}>Stop render</button>}{status&&<div className="render-status">{status}</div>}{busy&&<div className="render-progress"><i style={{width:progress+"%"}}/></div>}</div>
-    <div className="render-note"><AlertTriangle size={16}/><span>Generasi AI video belum aktif tanpa koneksi model. Render browser memproses media yang sudah tersedia; untuk proyek panjang atau 1080p, gunakan perangkat dengan RAM cukup. Data proyek dan media tetap tersimpan lokal dan perlu backup JSON.</span></div>
+    <div className="render-panel"><div><b>Final Video Render</b><span>Output {canvasSize[0]} × {canvasSize[1]} · 30 fps target · estimasi {total} detik</span><small>Output akhir diprioritaskan MP4. Jika browser menghasilkan WebM, studio mencoba mengonversinya ke MP4 menggunakan FFmpeg WebAssembly. Konversi membutuhkan memori dan koneksi untuk memuat engine.</small></div><button className="primary-btn" disabled={busy||!clips.length} onClick={render}>{busy?<><span className="spinner"/> Rendering {progress}%</>:<><Film size={16}/> Render & Download</>}</button>{busy&&<button className="secondary-btn" onClick={()=>{stopRef.current=true;}}>Stop render</button>}{status&&<div className="render-status">{status}</div>}{busy&&<div className="render-progress"><i style={{width:progress+"%"}}/></div>}</div>
+    <div className="render-note"><AlertTriangle size={16}/><span>Generasi AI video belum aktif tanpa koneksi model. Render browser memproses media yang sudah tersedia pada target 30 FPS; untuk proyek panjang atau 1080p, gunakan perangkat dengan RAM cukup. Data proyek dan media tetap tersimpan lokal dan perlu backup JSON.</span></div>
     <canvas ref={canvasRef} className="render-canvas-hidden"/>
   </section>;
 }
