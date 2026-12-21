@@ -463,7 +463,7 @@ export default function App() {
       if(!text)return null;
       return (character?.name?character.name+": ":"") + text;
     }).filter(Boolean));
-    const script=lines.join("\\n\\n");
+    const script=lines.join("\n\n");
     if(!script){setNotice("Belum ada dialog atau aksi pada shot untuk menyusun naskah. Isi dialog/aksi terlebih dahulu.");return;}
     setVoiceoverText(script);
     setNotice("Naskah voiceover berhasil disusun dari dialog dan aksi shot. Periksa dan edit sebelum diputar.");
@@ -471,7 +471,7 @@ export default function App() {
   function previewVoiceover(){
     if(!ttsSupported||!voiceoverText.trim()){setNotice("TTS tidak tersedia atau naskah masih kosong.");return;}
     window.speechSynthesis.cancel();
-    const chunks=voiceoverText.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+    const chunks=voiceoverText.split(/\n+/).map(x=>x.trim()).filter(Boolean);
     const chosen=ttsVoices.find(v=>v.name===selectedTtsVoice)||ttsVoices.find(v=>/^id(-|_)/i.test(v.lang))||ttsVoices.find(v=>/^en/i.test(v.lang));
     const character=(activeProject?.characters||[]).find(c=>c.id===voiceCharacterId);
     const gender=(character?.gender||"").toLowerCase();
@@ -500,6 +500,16 @@ export default function App() {
     if(!activeProject)return;
     const updated={...activeProject,voiceoverText,voiceoverSettings:{characterId:voiceCharacterId,emotion:voiceEmotion,rate:voiceRate,pitch:voicePitch,voice:selectedTtsVoice},updatedAt:Date.now()};
     await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Naskah dan pengaturan voiceover tersimpan.");
+  }
+  function downloadVoiceoverScript(){
+    if(!voiceoverText.trim()){setNotice("Naskah masih kosong. Susun naskah otomatis terlebih dahulu.");return;}
+    const content="RIKYPEE FILM STUDIO — NASKAH VOICEOVER\n"+(activeProject?.title||"Proyek")+
+      "\nGenre: "+(activeProject?.genre||"-")+"\n\n"+voiceoverText.trim()+"\n";
+    const blob=new Blob(["\\uFEFF"+content],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="voiceover-"+(activeProject?.title||"proyek").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".txt";
+    link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setNotice("Naskah voiceover berhasil diunduh sebagai file TXT.");
   }
   async function deleteAudioTrack(item) {
     if(!confirm('Hapus audio "'+item.title+'"?')) return;
@@ -711,7 +721,7 @@ export default function App() {
               <button type="button" className="secondary-btn" onClick={buildVoiceoverScript}><WandSparkles size={15}/> Susun naskah otomatis</button>
               <button type="button" className="primary-btn" onClick={previewVoiceover} disabled={!ttsSupported||!voiceoverText.trim()}><Mic2 size={15}/> Preview suara</button>
               <button type="button" className="secondary-btn" onClick={stopVoiceover}>Stop</button>
-              <button type="button" className="secondary-btn" onClick={saveVoiceoverText}>Simpan naskah</button>
+              <button type="button" className="secondary-btn" onClick={saveVoiceoverText}>Simpan naskah</button>\n              <button type="button" className="secondary-btn" onClick={downloadVoiceoverScript} disabled={!voiceoverText.trim()}><Download size={15}/> Unduh TXT</button>
             </div>
             {!ttsSupported&&<div className="identity-note">Browser ini tidak menyediakan Web Speech TTS. Coba Chrome Android terbaru.</div>}
             <small className="voiceover-disclaimer">TTS gratis memakai mesin suara perangkat/browser, bukan voice cloning. Kualitas, pilihan suara, dan bahasa bergantung pada Android/browser. Preview ini belum menjadi file MP3/WAV dan belum otomatis masuk ke hasil render.</small>
