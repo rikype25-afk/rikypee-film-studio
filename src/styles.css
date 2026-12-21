@@ -74,3 +74,105 @@
 .continuity-review{display:flex!important;align-items:center;gap:9px!important;padding:11px;border:1px solid var(--line);border-radius:10px;background:#ffffff05}
 .continuity-review input{accent-color:#a987dc;width:16px;height:16px}
 @media(min-width:620px){.continuity-fields{grid-template-columns:1fr 1fr}}
+
+
+/* RIKYPEE clean professional interface */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+:root{
+  font-family:'Poppins',system-ui,sans-serif;
+  color:#f4f2f8;
+  background:#111016;
+  --bg:#111016;--panel:#191820;--panel2:#211f29;--line:#302d38;
+  --muted:#aaa6b2;--purple:#b99bff;--coral:#ff8279;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Poppins',system-ui,sans-serif;background:#111016}
+button,input,textarea,select{font-family:'Poppins',system-ui,sans-serif}
+.app-shell{max-width:1120px}
+.topbar{height:64px;border-color:#ffffff12}
+.brand-mark{border-radius:10px;font-family:'Poppins',sans-serif;font-weight:800}
+.brand b,.hero h1,.workspace-hero h1,.section-head h2,.module-head h2,
+.modal-head h2,.character-info h3,.project-info h3,.empty h3,
+.next-module b,.timeline-summary strong,.final-summary>div:first-child>strong{
+  font-family:'Poppins',sans-serif;font-weight:700;letter-spacing:-.45px
+}
+.brand b{font-size:12px;letter-spacing:1.5px}
+.brand small{letter-spacing:1.7px}
+.top-status{font-family:'Poppins',sans-serif;font-size:9px;letter-spacing:.7px}
+.main{padding:22px}
+.hero{min-height:0;padding:28px 26px;border:1px solid #383341;border-radius:16px;background:#1b1922}
+.hero h1{font-size:clamp(30px,6vw,48px);letter-spacing:-1.8px;margin:14px 0 9px}
+.hero p{font-size:12px;color:#bcb8c4;max-width:520px}
+.hero-orbit{display:none}
+.eyebrow{font-size:9px;letter-spacing:1.15px;font-weight:700}
+.primary-btn{background:#b99bff;color:#17131f;box-shadow:none;border-radius:9px;font-size:11px;font-weight:700;padding:11px 15px}
+.primary-btn:hover{background:#c8b2ff}
+.secondary-btn{background:#211f29;border-color:#3b3744;color:#e9e5ef;border-radius:9px;font-weight:600}
+.icon-btn{background:#211f29;border-color:#3b3744;color:#c6b0f3;border-radius:9px}
+.stats{gap:9px;margin:12px 0 25px}
+.stat-card{background:#191820;border-color:#302d38;border-radius:11px;padding:11px}
+.stat-card span{font-size:8px;letter-spacing:.8px}
+.stat-card strong{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px}
+.section-head h2{font-size:21px}
+.searchbar{height:42px;background:#191820;border-color:#302d38;border-radius:9px}
+.searchbar input{font-size:11px}
+.project-grid{gap:11px}
+.project-card{background:#191820;border-color:#302d38;border-radius:13px}
+.project-cover{height:82px;background:#211f29;color:#b99bff}
+.cover-grid{display:none}
+.project-info{padding:13px}
+.project-info h3{font-size:16px;margin:8px 0 5px}
+.project-info p{font-size:10px;min-height:30px}
+.project-meta,.project-foot{font-size:9px}
+.open-project{color:#c5adff;font-size:10px}
+.empty,.tools-panel{background:#191820;border-color:#302d38;border-radius:13px}
+.empty{padding:25px 18px}
+.empty-icon,.module-icon,.character-avatar{background:#272331;color:#c4aaff;border-radius:11px}
+.empty h3{font-size:15px}
+.empty p{font-size:10px}
+.tools-panel{padding:15px}
+.privacy-note{background:#18221e;border-color:#2c4939;border-radius:11px}
+.modal-backdrop{background:#08070bd9;backdrop-filter:blur(5px)}
+.modal,.character-form{background:#191820;border-color:#3b3744;border-radius:15px}
+.modal-head h2,.character-form .modal-head h2{font-size:19px}
+.modal label,.character-form label{font-size:10px}
+.modal input,.modal textarea,.modal select,.character-form input,.character-form textarea,.character-form select{
+  background:#121117;border-color:#383440;border-radius:8px;font-size:11px
+}
+.workspace-hero{padding:20px;border-radius:14px;background:#1b1922;border-color:#383341;margin-bottom:20px}
+.workspace-hero h1{font-size:clamp(25px,5vw,38px);margin:10px 0 7px}
+.workspace-hero p{font-size:11px}
+.workspace-tags span{background:#25222d;border-color:#3b3744;font-size:9px}
+.module-head{margin:0 0 12px}
+.module-head h2{font-size:20px;margin:5px 0}
+.module-head p{font-size:10px;line-height:1.55}
+.module-icon{width:42px;height:42px;flex-basis:42px}
+.identity-note{background:#1b1922;border-color:#383341;border-radius:10px;padding:11px;margin-bottom:13px}
+.identity-note b{font-size:10px}
+.identity-note span{font-size:9px;line-height:1.55}
+.character-toolbar{margin:14px 0 11px}
+.character-toolbar b{font-size:11px}
+.character-toolbar small{font-size:9px}
+.character-card{background:#191820;border-color:#302d38;border-radius:12px;padding:12px}
+.character-info h3{font-size:14px}
+.character-info p{font-size:9px}
+.prompt-output details{background:#15141b;border-color:#302d38}
+.prompt-output summary{font-size:10px}
+.prompt-output details p{font-size:9px}
+.copy-btn{background:#211f29;border-color:#3b3744;border-radius:7px}
+.next-module{background:#191820;border-color:#383341;border-radius:10px}
+footer{font-family:'Poppins',sans-serif;font-size:8px;letter-spacing:1px}
+.toast{font-family:'Poppins',sans-serif;background:#24212b;border-color:#494252;border-radius:10px;font-size:10px}
+@media(max-width:620px){
+  .main{padding:16px 13px}
+  .topbar{height:58px;padding:0 13px}
+  .hero{padding:23px 18px;border-radius:13px}
+  .hero h1{font-size:34px;letter-spacing:-1.2px}
+  .stats{margin:10px 0 22px;gap:7px}
+  .stat-card{padding:9px}
+  .stat-card strong{font-size:18px}
+  .stat-card span{letter-spacing:.4px}
+  .workspace-hero{padding:17px}
+  .module-head h2{font-size:18px}
+  .character-card{padding:10px}
+}
