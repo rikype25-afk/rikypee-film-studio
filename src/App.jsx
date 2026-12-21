@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package, Scissors, ArrowUp, ArrowDown, AudioLines, Music2, Mic2 } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
+import ProductionStudio from "./ProductionStudio";
+import "./production.css";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
 const makeCharacterId = () => `CHR-${Date.now().toString(36).toUpperCase()}`;
@@ -570,6 +572,8 @@ export default function App() {
           </form>
           {(activeProject.audioTracks||[]).length ? <div className="audio-track-list">{activeProject.audioTracks.map((item,index)=><article className="audio-track-card" key={item.id}><div className="audio-track-icon">{item.category==="Voice-over"||item.category==="Dialog"?<Mic2 size={20}/>:<Music2 size={20}/>}</div><div className="audio-track-info"><div className="audio-track-meta"><span>{item.category}</span><small>TRACK {String(index+1).padStart(2,"0")}</small></div><h3>{item.title}</h3><p>{item.sceneId?(activeProject.scenes||[]).find(sc=>sc.id===item.sceneId)?.title||"Scene terhapus":"Tanpa scene"} · Mulai {item.start||"00:00"} {item.duration?"· "+item.duration:""}</p>{item.notes&&<p>{item.notes}</p>}<audio controls preload="metadata" src={item.dataUrl}/><small>{item.fileName}</small><button className="copy-btn" onClick={()=>deleteAudioTrack(item)}><Trash2 size={13}/> Hapus audio</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><AudioLines size={27}/></div><h3>Belum ada audio</h3><p>Tambahkan voice-over, dialog, musik, ambience, atau sound effect pertama.</p></div>}
         </section>
+
+        <ProductionStudio project={activeProject} onSave={async updated=>{await saveProject(updated);setActiveProject(updated);await refresh();}} onNotice={setNotice}/>
 
         <section className="continuity-studio" id="continuity-studio">
           <div className="module-head"><div><div className="eyebrow">MODULE 12 · CONTINUITY MANAGEMENT</div><h2>Continuity Management Studio</h2><p>Catat identitas visual, kostum, properti, posisi, waktu, dan pencahayaan agar detail antar-shot tetap konsisten.</p></div><div className="module-icon"><ClipboardCheck size={24}/></div></div>
