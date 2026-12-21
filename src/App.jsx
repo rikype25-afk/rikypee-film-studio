@@ -586,7 +586,10 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark">R<span>.</span></div><div><b>RIKYPEE</b><small>FILM STUDIO</small></div></div>
-      <div className="top-status"><span className="status-dot" /> {activeProject ? <>
+      <div className="top-status"><span className="status-dot" /> LOCAL MODE</div>
+    </header>
+    <main className="main">
+      {activeProject ? <>
         <button className="back-btn" onClick={()=>setActiveProject(null)}><ArrowLeft size={16}/> Kembali ke proyek</button>
         <section className="workspace-hero"><div className="eyebrow"><Clapperboard size={13}/> PROJECT SETUP</div><h1>{activeProject.title}</h1><p>Mulai pembangunan ulang proyek dengan menyiapkan aset karakter dan lokasi terlebih dahulu.</p><div className="workspace-tags"><span>{activeProject.ratio}</span><span>{activeProject.visualStyle}</span></div></section>
         <CharacterLocationWizard project={activeProject} onSave={async updated=>{await saveProject(updated);setActiveProject(updated);await refresh();}} onNotice={setNotice}/>
