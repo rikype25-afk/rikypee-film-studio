@@ -45,11 +45,34 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
     setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
     const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(30);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;
+    const stream=canvas.captureStream(30);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;const audioElements=[];const audioTimers=[];
     try{
       if(audio?.dataUrl){
         audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
         audioContext=new (window.AudioContext||window.webkitAudioContext)();const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();source.connect(destination);source.connect(audioContext.destination);destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));await audioContext.resume();await audioElement.play().catch(()=>{});
+      }
+      const linkedAudio=(project.audioTracks||[]).filter(item=>item?.dataUrl);
+      if(linkedAudio.length){
+        if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();
+        const destination=audioContext.createMediaStreamDestination();
+        if(audioElement){
+          const musicSource=audioContext.createMediaElementSource(audioElement);
+          musicSource.connect(destination);musicSource.connect(audioContext.destination);
+        }
+        await audioContext.resume();
+        linkedAudio.forEach(item=>{
+          const element=new Audio(item.dataUrl);element.preload="auto";element.crossOrigin="anonymous";
+          const source=audioContext.createMediaElementSource(element);source.connect(destination);source.connect(audioContext.destination);
+          audioElements.push(element);
+          const parts=String(item.start||"00:00").split(":").map(Number);
+          const startSeconds=parts.length>1?(parts[0]*60+parts[1]):(parts[0]||0);
+          const startTimer=setTimeout(()=>{element.play().catch(()=>{});},Math.max(0,startSeconds)*1000);
+          audioTimers.push(startTimer);
+          const durationParts=String(item.duration||"").split(":").map(Number);
+          const durationSeconds=item.duration?(durationParts.length>1?durationParts[0]*60+durationParts[1]:durationParts[0]):0;
+          if(durationSeconds>0){const stopTimer=setTimeout(()=>element.pause(),(Math.max(0,startSeconds)+durationSeconds)*1000);audioTimers.push(stopTimer);}
+        });
+        destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
       }
       const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
       recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:quality==="1080"?6500000:3500000}:undefined);
@@ -72,7 +95,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
         }
         elapsed+=seconds(clip.duration);if(clip.type==="video")source.pause();activeSource=null;
       }
-      recorder.stop();const blob=await done;stream.getTracks().forEach(t=>t.stop());audioElement?.pause();await audioContext?.close();
+      recorder.stop();const blob=await done;stream.getTracks().forEach(t=>t.stop());audioElement?.pause();audioElements.forEach(element=>element.pause());audioTimers.forEach(timer=>clearTimeout(timer));await audioContext?.close();
       if(stopRef.current){setStatus("Render dihentikan.");return;}
       let outputBlob=blob;let ext=blob.type.includes("mp4")?"mp4":"webm";
       if(ext!=="mp4"){
@@ -88,7 +111,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
       const url=URL.createObjectURL(outputBlob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
       setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(outputBlob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
     }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
-    finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}try{if(activeSource instanceof HTMLVideoElement){activeSource.pause();activeSource.removeAttribute("src");activeSource.load();}else if(activeSource instanceof HTMLImageElement){activeSource.src="";}}catch{}try{if(ffmpegRef.current?.isLoaded()){for(const file of ["input.webm","output.mp4"]){try{ffmpegRef.current.FS("unlink",file);}catch{}}}}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();try{await audioContext?.close();}catch{}setBusy(false);}
+    finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}try{if(activeSource instanceof HTMLVideoElement){activeSource.pause();activeSource.removeAttribute("src");activeSource.load();}else if(activeSource instanceof HTMLImageElement){activeSource.src="";}}catch{}try{if(ffmpegRef.current?.isLoaded()){for(const file of ["input.webm","output.mp4"]){try{ffmpegRef.current.FS("unlink",file);}catch{}}}}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();audioElements.forEach(element=>element.pause());audioTimers.forEach(timer=>clearTimeout(timer));try{await audioContext?.close();}catch{}setBusy(false);}
   }
   const promptFor=({scene,shot})=>{
     const location=(project.locations||[]).find(item=>item.id===scene.locationId);
@@ -114,7 +137,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
   };
   return <section className="production-studio" id="production-studio">
     <div className="module-head"><div><div className="eyebrow">MODULE 13 · IMAGE-TO-VIDEO WORKFLOW</div><h2>AI Video & Render Studio</h2><p>Workflow B: siapkan prompt image-to-video per shot, lampirkan gambar referensi, impor hasil generasi, lalu susun dan render.</p></div><div className="module-icon"><Film size={24}/></div></div>
-    <div className="engine-status-grid"><div className="engine-status"><Sparkles size={18}/><b>AI Video Generation</b><span>Prompt siap digunakan · model AI eksternal belum terhubung</span><small>Unggah hasil generasi AI ke timeline untuk diedit.</small></div><div className="engine-status"><Clapperboard size={18}/><b>Browser Render Engine</b><span className="engine-ready"><CheckCircle2 size={13}/> Aktif</span><small>Render browser memakai Canvas + MediaRecorder pada target 30 FPS.</small></div></div>
+    <div className="engine-status-grid"><div className="engine-status"><Sparkles size={18}/><b>AI Video Generation</b><span>Prompt siap digunakan · model AI eksternal belum terhubung</span><small>Unggah hasil generasi AI ke timeline untuk diedit.</small></div><div className="engine-status"><Clapperboard size={18}/><b>Browser Render Engine</b><span className="engine-ready"><CheckCircle2 size={13}/> Aktif</span><small>Render browser memakai Canvas + MediaRecorder pada target 30 FPS. Audio track proyek yang sudah diimpor ikut dijadwalkan berdasarkan waktu mulai.</small></div></div>
     <div className="production-subhead"><div><h3>AI Video Prompt Queue</h3><p>Prompt disusun otomatis dari shot yang sudah dibuat.</p></div><span>{allShots.length} SHOT</span></div>
     {allShots.length?<div className="video-prompt-list">{allShots.map(({scene,shot},i)=><article className="video-prompt-card" key={shot.id}><div><b>{String(i+1).padStart(2,"0")} · {shot.title||"Shot tanpa judul"}</b><small>{scene.title} · {seconds(shot.duration)} detik</small></div><button className="secondary-btn small" onClick={()=>{navigator.clipboard?.writeText(promptFor({scene,shot}));onNotice?.("Prompt video disalin.");}}><Copy size={14}/> Salin prompt</button><label className="upload-video-btn"><Upload size={14}/> Tambah hasil video/gambar<input hidden type="file" accept="image/*,video/*" onChange={e=>importMedia(e.target.files,shot.id)}/></label></article>)}</div>:<div className="empty compact-empty">Belum ada shot. Buat shot terlebih dahulu.</div>}
     <div className="production-subhead"><div><h3>Timeline Editor</h3><p>Susun media sesuai urutan cerita. File disimpan dalam data proyek lokal.</p></div><span>{clips.length} KLIP · {total} DETIK</span></div>
