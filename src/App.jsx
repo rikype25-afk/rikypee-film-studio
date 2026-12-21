@@ -171,6 +171,46 @@ export default function App() {
     const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-timeline-"+(activeProject.title||"project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".csv";link.click();URL.revokeObjectURL(url);
     setNotice("Daftar timeline berhasil diekspor ke CSV.");
   }
+  function runProductionValidation() {
+    const chars=activeProject.characters||[], locations=activeProject.locations||[], scenes=activeProject.scenes||[], assets=activeProject.assets||[], audio=activeProject.audioTracks||[];
+    const issues=[];
+    const add=(severity,area,message)=>issues.push({severity,area,message});
+    const checkIds=(items,area)=>{const seen=new Set();items.forEach(item=>{if(!item.id)add("error",area,"Data "+(item.name||item.title||"tanpa nama")+" tidak memiliki ID.");else if(seen.has(item.id))add("error",area,"ID duplikat terdeteksi: "+item.id);else seen.add(item.id);});};
+    checkIds(chars,"Karakter");checkIds(locations,"Environment");checkIds(scenes,"Scene");
+    scenes.forEach(scene=>{
+      const shots=scene.shots||[];checkIds(shots,"Shot pada "+(scene.title||"scene"));
+      shots.forEach(shot=>{
+        if(!String(shot.title||"").trim())add("error","Shot","Ada shot tanpa judul pada "+(scene.title||"scene tanpa nama")+".");
+        if(!String(shot.action||"").trim())add("warning","Shot",'Shot "'+(shot.title||"tanpa judul")+'" belum memiliki deskripsi aksi.');
+        if(!String(shot.framing||"").trim())add("warning","Shot",'Shot "'+(shot.title||"tanpa judul")+'" belum memiliki framing.');
+        const duration=String(shot.duration||"").match(/\\d+(?:[.,]\\d+)?/);
+        if(!duration||!(Number(duration[0].replace(",","."))>0))add("warning","Shot",'Durasi shot "'+(shot.title||"tanpa judul")+'" belum valid.');
+      });
+      if(scene.locationId&&!locations.some(location=>location.id===scene.locationId))add("error","Referensi lokasi",'Scene "'+scene.title+'" terhubung ke lokasi yang sudah tidak ada.');
+      if(!scene.locationId)add("warning","Referensi lokasi",'Scene "'+(scene.title||"tanpa judul")+'" belum dihubungkan ke environment.');
+    });
+    chars.forEach(character=>["name","face","hair","outfit"].forEach(field=>{if(!String(character[field]||"").trim())add("warning","Identitas karakter",'Karakter "'+(character.name||"tanpa nama")+'" belum mengisi '+({name:"nama",face:"deskripsi wajah",hair:"rambut",outfit:"kostum"}[field])+'.');}));
+    assets.forEach(asset=>{
+      if(!asset.dataUrl)add("error","Asset",'File gambar untuk "'+(asset.title||"asset tanpa nama")+'" tidak ditemukan di data lokal.');
+      if(asset.sceneId&&!scenes.some(scene=>scene.id===asset.sceneId))add("warning","Referensi asset",'Asset "'+asset.title+'" merujuk scene yang tidak ditemukan.');
+      if(asset.shotId&&!scenes.some(scene=>(scene.shots||[]).some(shot=>shot.id===asset.shotId)))add("warning","Referensi asset",'Asset "'+asset.title+'" merujuk shot yang tidak ditemukan.');
+    });
+    audio.forEach(track=>{
+      if(!track.dataUrl)add("error","Audio",'File audio untuk "'+(track.title||"audio tanpa nama")+'" tidak ditemukan di data lokal.');
+      if(track.sceneId&&!scenes.some(scene=>scene.id===track.sceneId))add("warning","Referensi audio",'Audio "'+track.title+'" merujuk scene yang tidak ditemukan.');
+      if(track.shotId&&!scenes.some(scene=>(scene.shots||[]).some(shot=>shot.id===track.shotId)))add("warning","Referensi audio",'Audio "'+track.title+'" merujuk shot yang tidak ditemukan.');
+    });
+    if(!chars.length)add("warning","Kelengkapan","Belum ada profil karakter.");
+    if(!locations.length)add("warning","Kelengkapan","Belum ada environment.");
+    if(!scenes.length)add("warning","Kelengkapan","Belum ada scene.");
+    if(!scenes.some(scene=>(scene.shots||[]).length))add("warning","Kelengkapan","Belum ada shot yang dapat divalidasi.");
+    return issues;
+  }
+  function exportValidationReport(issues) {
+    const lines=["RIKYPEE FILM STUDIO — AUTOMATED VALIDATION REPORT","Proyek: "+activeProject.title,"Tanggal: "+new Date().toLocaleString("id-ID"),"Total temuan: "+issues.length,"Error: "+issues.filter(x=>x.severity==="error").length,"Warning: "+issues.filter(x=>x.severity==="warning").length,"",...issues.map((x,i)=>(i+1)+". ["+x.severity.toUpperCase()+"] "+x.area+" — "+x.message)];
+    const blob=new Blob([lines.join("\\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-validation-report.txt";link.click();URL.revokeObjectURL(url);setNotice("Laporan validasi berhasil diekspor.");
+  }
+
   function exportFinalReport() {
     const scenes=activeProject.scenes||[];
     const shots=scenes.flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
@@ -493,6 +533,21 @@ export default function App() {
             <button className="primary-btn submit-btn" type="submit" disabled={!audioFile}><AudioLines size={16}/> Simpan audio</button>
           </form>
           {(activeProject.audioTracks||[]).length ? <div className="audio-track-list">{activeProject.audioTracks.map((item,index)=><article className="audio-track-card" key={item.id}><div className="audio-track-icon">{item.category==="Voice-over"||item.category==="Dialog"?<Mic2 size={20}/>:<Music2 size={20}/>}</div><div className="audio-track-info"><div className="audio-track-meta"><span>{item.category}</span><small>TRACK {String(index+1).padStart(2,"0")}</small></div><h3>{item.title}</h3><p>{item.sceneId?(activeProject.scenes||[]).find(sc=>sc.id===item.sceneId)?.title||"Scene terhapus":"Tanpa scene"} · Mulai {item.start||"00:00"} {item.duration?"· "+item.duration:""}</p>{item.notes&&<p>{item.notes}</p>}<audio controls preload="metadata" src={item.dataUrl}/><small>{item.fileName}</small><button className="copy-btn" onClick={()=>deleteAudioTrack(item)}><Trash2 size={13}/> Hapus audio</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><AudioLines size={27}/></div><h3>Belum ada audio</h3><p>Tambahkan voice-over, dialog, musik, ambience, atau sound effect pertama.</p></div>}
+        </section>
+
+        <section className="validation-studio" id="validation-studio">
+          <div className="module-head"><div><div className="eyebrow">MODULE 11 · AUTOMATED VALIDATION</div><h2>Automated Production Validation</h2><p>Temukan data produksi yang kosong, referensi terputus, file asset yang hilang, dan metadata shot yang belum lengkap.</p></div><div className="module-icon"><ShieldCheck size={24}/></div></div>
+          {(() => {
+            const issues=runProductionValidation();
+            const errors=issues.filter(item=>item.severity==="error").length;
+            const warnings=issues.filter(item=>item.severity==="warning").length;
+            return <>
+              <div className="validation-summary"><div><span>VALIDATION STATUS</span><strong>{errors===0?"CHECK PASSED":"ACTION REQUIRED"}</strong><small>{issues.length===0?"Tidak ditemukan masalah pada data yang diperiksa.":errors+" error · "+warnings+" warning"}</small></div><div className="validation-metrics"><div><b>{errors}</b><span>Error</span></div><div><b>{warnings}</b><span>Warning</span></div><div><b>{issues.length}</b><span>Total temuan</span></div></div></div>
+              <div className="identity-note"><ShieldCheck size={18}/><div><b>Validasi berbasis data</b><span>Pemeriksaan ini memvalidasi struktur dan metadata yang tersimpan, bukan membandingkan kemiripan wajah, kualitas gambar, sinkronisasi audio, atau hasil render video.</span></div></div>
+              {issues.length ? <div className="validation-list">{issues.map((item,index)=><article className="validation-item" key={index}><span className={item.severity==="error"?"validation-error":"validation-warning"}>{item.severity==="error"?"!":"i"}</span><div><div className="validation-item-head"><b>{item.area}</b><small>{item.severity==="error"?"ERROR":"WARNING"}</small></div><p>{item.message}</p></div></article>)}</div> : <div className="empty"><div className="empty-icon"><ShieldCheck size={27}/></div><h3>Semua pemeriksaan lolos</h3><p>Tidak ditemukan masalah struktur atau kelengkapan metadata pada data proyek yang diperiksa.</p></div>}
+              <div className="final-export-actions"><button className="primary-btn" onClick={()=>exportValidationReport(issues)}><Download size={16}/> Ekspor laporan validasi</button></div>
+            </>;
+          })()}
         </section>
 
         <section className="final-production" id="final-production">
