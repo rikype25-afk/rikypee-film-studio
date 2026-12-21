@@ -45,14 +45,14 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
     setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
     const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;
+    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;let recorder=null;
     try{
       if(audio?.dataUrl){
         audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
         audioContext=new (window.AudioContext||window.webkitAudioContext)();const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();source.connect(destination);source.connect(audioContext.destination);destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));await audioContext.resume();await audioElement.play().catch(()=>{});
       }
       const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
-      const recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:quality==="1080"?6500000:3500000}:undefined);
+      recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:quality==="1080"?6500000:3500000}:undefined);
       const chunks=[];recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
       const done=new Promise(resolve=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||"video/webm"}));});
       recorder.start(500);
@@ -87,7 +87,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
       const url=URL.createObjectURL(outputBlob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
       setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(outputBlob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
     }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
-    finally{setBusy(false);}
+    finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();try{await audioContext?.close();}catch{}setBusy(false);}
   }
   const promptFor=({scene,shot})=>[
     "CINEMATIC AI VIDEO PROMPT", "PROJECT: "+project.title,"SCENE: "+scene.title,"SHOT: "+shot.title,
