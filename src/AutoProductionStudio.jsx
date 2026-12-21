@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { WandSparkles, Upload, Users, MapPin, Clapperboard, CheckCircle2, AlertTriangle, Image as ImageIcon } from "lucide-react";
 import "./auto-production.css";
+import CharacterLocationWizard from "./CharacterLocationWizard";
 
 const makeId = (prefix) => prefix + "-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2,6).toUpperCase();
 const cleanName = (file) => file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\s+/g," ").trim() || "Referensi";
@@ -156,7 +157,7 @@ export default function AutoProductionStudio({project,onSave,onNotice}) {
     }catch(error){setMessage(error.message||"Auto Production gagal. Coba gambar yang lebih kecil.");}
     finally{setBusy(false);}
   }
-  return <section className="auto-production">
+  return <><CharacterLocationWizard project={project} onSave={onSave} onNotice={onNotice}/><section className="auto-production">
     <div className="auto-production-head"><div><div className="eyebrow">NEW · ONE-CLICK WORKFLOW</div><h2><WandSparkles size={21}/> Auto Production</h2><p>Unggah referensi karakter dan lokasi. Studio otomatis membuat struktur cerita, scene, shot, dialog karakter, dan naskah voiceover awal.</p></div><span className="auto-pill">ANDROID FRIENDLY</span></div>
     <div className="auto-upload-grid">
       <label className="auto-upload-card"><span className="auto-upload-icon"><Users size={20}/></span><b>1. Character Sheet</b><small>Unggah satu atau beberapa gambar karakter (JPG/PNG/WebP).</small><span className="auto-upload-action"><Upload size={15}/> Pilih gambar karakter</span><input type="file" accept="image/*" multiple onChange={e=>updateFiles(e.target.files,setCharacterFiles,setPreviewChars)}/>{previewChars.length>0&&<span className="auto-file-list">{previewChars.map(x=><span key={x.name}><img src={x.url} alt=""/>{x.name}</span>)}</span>}</label>
@@ -165,5 +166,5 @@ export default function AutoProductionStudio({project,onSave,onNotice}) {
     <div className="auto-production-bottom"><div><b>Otomatis berdasarkan proyek</b><small>{project.genre} · {project.duration} · {project.ratio} · {project.visualStyle}</small><small>Premis: {project.synopsis||project.title}</small></div><button className="primary-btn" disabled={busy||!characterFiles.length||!locationFiles.length} onClick={generate}>{busy?<><span className="spinner"/> Menyusun...</>:<><WandSparkles size={16}/> Generate Production</>}</button></div>
     {message&&<div className="auto-message"><CheckCircle2 size={16}/>{message}</div>}
     <div className="auto-disclaimer"><AlertTriangle size={15}/><span>Mode lokal tanpa API: alur dan dialog dibuat dari template genre serta premis proyek; dialog dapat diedit di Scene & Shot. Gambar disimpan sebagai referensi visual. Model AI eksternal tetap diperlukan untuk membuat video dari prompt.</span></div>
-  </section>;
+  </section></>;
 }
