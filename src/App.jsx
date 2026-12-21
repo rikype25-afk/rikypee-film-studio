@@ -48,6 +48,8 @@ export default function App() {
   const [audioForm,setAudioForm]=useState({title:"",category:"Voice-over",sceneId:"",shotId:"",start:"00:00",duration:"",notes:""});
   const [audioFile,setAudioFile]=useState(null);
   const [audioPreview,setAudioPreview]=useState("");
+  const [continuityShotId,setContinuityShotId]=useState("");
+  const [continuityDraft,setContinuityDraft]=useState({characterState:"",costume:"",props:"",position:"",lighting:"",time:"",notes:"",reviewed:false});
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
@@ -209,6 +211,40 @@ export default function App() {
   function exportValidationReport(issues) {
     const lines=["RIKYPEE FILM STUDIO — AUTOMATED VALIDATION REPORT","Proyek: "+activeProject.title,"Tanggal: "+new Date().toLocaleString("id-ID"),"Total temuan: "+issues.length,"Error: "+issues.filter(x=>x.severity==="error").length,"Warning: "+issues.filter(x=>x.severity==="warning").length,"",...issues.map((x,i)=>(i+1)+". ["+x.severity.toUpperCase()+"] "+x.area+" — "+x.message)];
     const blob=new Blob([lines.join("\\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-validation-report.txt";link.click();URL.revokeObjectURL(url);setNotice("Laporan validasi berhasil diekspor.");
+  }
+
+  async function saveContinuity() {
+    if(!activeProject || !continuityShotId) return;
+    const scenes=(activeProject.scenes||[]).map(scene=>({...scene,shots:(scene.shots||[]).map(shot=>shot.id===continuityShotId?{...shot,continuity:{...continuityDraft,updatedAt:Date.now()}}:shot)}));
+    const updated={...activeProject,scenes,updatedAt:Date.now()};
+    await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Catatan kontinuitas shot berhasil disimpan.");
+  }
+  function exportContinuityReport() {
+    const lines=["RIKYPEE FILM STUDIO — CONTINUITY REPORT","Proyek: "+activeProject.title,"Tanggal: "+new Date().toLocaleString("id-ID"),""];
+    (activeProject.scenes||[]).forEach(scene=>{
+      lines.push("SCENE: "+scene.title);
+      (scene.shots||[]).forEach((shot,index)=>{
+        const c=shot.continuity||{};
+        lines.push((index+1)+". "+shot.title+" ["+(c.reviewed?"REVIEWED":"NEEDS REVIEW")+"]");
+        ["characterState","costume","props","position","lighting","time","notes"].forEach(key=>lines.push("   "+key+": "+(c[key]||"-")));
+      });
+      lines.push("");
+    });
+    const blob=new Blob([lines.join("\\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-continuity-report.txt";link.click();URL.revokeObjectURL(url);setNotice("Laporan kontinuitas berhasil diekspor.");
+  }
+  function continuityWarnings() {
+    const warnings=[];
+    (activeProject.scenes||[]).forEach(scene=>{
+      const shots=scene.shots||[];
+      for(let i=1;i<shots.length;i++){
+        const prev=shots[i-1].continuity||{}, current=shots[i].continuity||{};
+        ["costume","lighting","time"].forEach(field=>{
+          const a=String(prev[field]||"").trim().toLowerCase(),b=String(current[field]||"").trim().toLowerCase();
+          if(a&&b&&a!==b)warnings.push({scene:scene.title,from:shots[i-1].title,to:shots[i].title,field,message:field+" berubah dari ""+prev[field]+"" menjadi ""+current[field]+""."});
+        });
+      }
+    });
+    return warnings;
   }
 
   function exportFinalReport() {
@@ -533,6 +569,46 @@ export default function App() {
             <button className="primary-btn submit-btn" type="submit" disabled={!audioFile}><AudioLines size={16}/> Simpan audio</button>
           </form>
           {(activeProject.audioTracks||[]).length ? <div className="audio-track-list">{activeProject.audioTracks.map((item,index)=><article className="audio-track-card" key={item.id}><div className="audio-track-icon">{item.category==="Voice-over"||item.category==="Dialog"?<Mic2 size={20}/>:<Music2 size={20}/>}</div><div className="audio-track-info"><div className="audio-track-meta"><span>{item.category}</span><small>TRACK {String(index+1).padStart(2,"0")}</small></div><h3>{item.title}</h3><p>{item.sceneId?(activeProject.scenes||[]).find(sc=>sc.id===item.sceneId)?.title||"Scene terhapus":"Tanpa scene"} · Mulai {item.start||"00:00"} {item.duration?"· "+item.duration:""}</p>{item.notes&&<p>{item.notes}</p>}<audio controls preload="metadata" src={item.dataUrl}/><small>{item.fileName}</small><button className="copy-btn" onClick={()=>deleteAudioTrack(item)}><Trash2 size={13}/> Hapus audio</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><AudioLines size={27}/></div><h3>Belum ada audio</h3><p>Tambahkan voice-over, dialog, musik, ambience, atau sound effect pertama.</p></div>}
+        </section>
+
+        <section className="continuity-studio" id="continuity-studio">
+          <div className="module-head"><div><div className="eyebrow">MODULE 12 · CONTINUITY MANAGEMENT</div><h2>Continuity Management Studio</h2><p>Catat identitas visual, kostum, properti, posisi, waktu, dan pencahayaan agar detail antar-shot tetap konsisten.</p></div><div className="module-icon"><ClipboardCheck size={24}/></div></div>
+          {(() => {
+            const allShots=(activeProject.scenes||[]).flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
+            const selected=allShots.find(item=>item.shot.id===continuityShotId)||allShots[0];
+            const warnings=continuityWarnings();
+            const reviewed=allShots.filter(item=>item.shot.continuity?.reviewed).length;
+            return <>
+              <div className="validation-summary"><div><span>CONTINUITY COVERAGE</span><strong>{reviewed} / {allShots.length} SHOT REVIEWED</strong><small>{allShots.length?Math.round(reviewed/allShots.length*100):0}% shot sudah ditinjau</small></div><div className="validation-metrics"><div><b>{allShots.length}</b><span>Total shot</span></div><div><b>{reviewed}</b><span>Reviewed</span></div><div><b>{warnings.length}</b><span>Perubahan terdeteksi</span></div></div></div>
+              <div className="identity-note"><ShieldCheck size={18}/><div><b>Continuity berbasis catatan produksi</b><span>Peringatan membandingkan metadata antar-shot berurutan dalam scene yang sama. Perubahan kostum, waktu, atau cahaya bisa disengaja; konfirmasi secara manual sebelum revisi.</span></div></div>
+              {allShots.length ? <>
+                <div className="continuity-editor">
+                  <label>Pilih shot
+                    <select value={selected?.shot.id||""} onChange={e=>{const item=allShots.find(x=>x.shot.id===e.target.value);setContinuityShotId(e.target.value);setContinuityDraft({...{characterState:"",costume:"",props:"",position:"",lighting:"",time:"",notes:"",reviewed:false},...(item?.shot.continuity||{})});}}>
+                      {allShots.map(item=><option key={item.shot.id} value={item.shot.id}>{item.scene.title} — {item.shot.title}</option>)}
+                    </select>
+                  </label>
+                  {selected && (()=>{const c=selected.shot.continuity||{};const draft=continuityShotId===selected.shot.id?continuityDraft:{...{characterState:"",costume:"",props:"",position:"",lighting:"",time:"",notes:"",reviewed:false},...c};return <>
+                    <div className="continuity-context"><b>{selected.scene.title} / {selected.shot.title}</b><small>{selected.shot.framing||"Framing belum diisi"} · {selected.shot.duration||"Durasi belum diisi"}</small></div>
+                    <div className="continuity-fields">
+                      <label>Kondisi karakter<input value={draft.characterState||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,characterState:e.target.value});}} placeholder="Ekspresi, luka, rambut, kondisi fisik..."/></label>
+                      <label>Kostum<input value={draft.costume||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,costume:e.target.value});}} placeholder="Jaket hitam, kemeja putih..."/></label>
+                      <label>Properti<input value={draft.props||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,props:e.target.value});}} placeholder="Telepon di tangan kanan..."/></label>
+                      <label>Posisi karakter<input value={draft.position||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,position:e.target.value});}} placeholder="Berdiri di sisi kiri meja..."/></label>
+                      <label>Pencahayaan<input value={draft.lighting||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,lighting:e.target.value});}} placeholder="Soft light dari jendela kiri..."/></label>
+                      <label>Waktu<input value={draft.time||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,time:e.target.value});}} placeholder="Siang, 14:00, golden hour..."/></label>
+                      <label className="continuity-wide">Catatan kontinuitas<textarea rows="3" value={draft.notes||""} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,notes:e.target.value});}} placeholder="Detail yang wajib dipertahankan atau perubahan yang disengaja..."/></label>
+                    </div>
+                    <label className="continuity-review"><input type="checkbox" checked={!!draft.reviewed} onChange={e=>{setContinuityShotId(selected.shot.id);setContinuityDraft({...draft,reviewed:e.target.checked});}}/> Saya sudah meninjau kontinuitas shot ini</label>
+                    <button className="primary-btn" onClick={saveContinuity}><ShieldCheck size={16}/> Simpan continuity shot</button>
+                  </>;})()}
+                </div>
+                <div className="character-toolbar"><div><b>Audit perubahan antar-shot</b><small>Perbandingan urutan shot di setiap scene</small></div><span className={warnings.length?"status-warning":"status-good"}>{warnings.length?"PERLU DITINJAU":"NO CHANGE FOUND"}</span></div>
+                {warnings.length?<div className="validation-list">{warnings.map((item,index)=><article className="validation-item" key={index}><span className="validation-warning">!</span><div><div className="validation-item-head"><b>{item.scene}</b><small>{item.field.toUpperCase()}</small></div><p>{item.from} → {item.to}: {item.message}</p></div></article>)}</div>:<div className="empty"><div className="empty-icon"><ShieldCheck size={27}/></div><h3>Belum ada perubahan metadata terdeteksi</h3><p>Isi data kontinuitas pada shot berurutan untuk mulai membandingkan kostum, waktu, dan pencahayaan.</p></div>}
+                <div className="final-export-actions"><button className="secondary-btn" onClick={exportContinuityReport}><Download size={16}/> Ekspor laporan kontinuitas</button></div>
+              </> : <div className="empty"><div className="empty-icon"><ClipboardCheck size={27}/></div><h3>Belum ada shot</h3><p>Buat scene dan shot terlebih dahulu untuk mengelola kontinuitas produksi.</p></div>}
+            </>;
+          })()}
         </section>
 
         <section className="validation-studio" id="validation-studio">
