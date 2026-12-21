@@ -102,12 +102,31 @@ export default function App() {
   const [audioForm,setAudioForm]=useState({title:"",category:"Voice-over",sceneId:"",shotId:"",start:"00:00",duration:"",notes:""});
   const [audioFile,setAudioFile]=useState(null);
   const [audioPreview,setAudioPreview]=useState("");
+  const [voiceoverText,setVoiceoverText]=useState("");
+  const [voiceCharacterId,setVoiceCharacterId]=useState("");
+  const [voiceEmotion,setVoiceEmotion]=useState("Natural");
+  const [voiceRate,setVoiceRate]=useState(0.92);
+  const [voicePitch,setVoicePitch]=useState(1);
+  const [ttsVoices,setTtsVoices]=useState([]);
+  const [selectedTtsVoice,setSelectedTtsVoice]=useState("");
+  const [ttsSupported,setTtsSupported]=useState(false);
+
   const [continuityShotId,setContinuityShotId]=useState("");
   const [continuityDraft,setContinuityDraft]=useState({characterState:"",costume:"",props:"",position:"",lighting:"",time:"",notes:"",reviewed:false});
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
   useEffect(() => { refresh().catch(() => setNotice("Database lokal tidak dapat dibuka pada browser ini.")); }, []);
+  useEffect(()=>{
+    const supported=typeof window!=="undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+    setTtsSupported(!!supported);
+    if(!supported)return;
+    const load=()=>setTtsVoices(window.speechSynthesis.getVoices());
+    load();window.speechSynthesis.onvoiceschanged=load;
+    return ()=>{window.speechSynthesis.onvoiceschanged=null;window.speechSynthesis.cancel();};
+  },[]);
+  useEffect(()=>{if(activeProject){setVoiceoverText(activeProject.voiceoverText||"");setVoiceCharacterId(activeProject.characters?.[0]?.id||"");}},[activeProject?.id]);
+
 
   const filtered = useMemo(() => projects.filter(p => `${p.title} ${p.genre}`.toLowerCase().includes(query.toLowerCase())), [projects]);
 
@@ -433,6 +452,55 @@ export default function App() {
       setAudioForm({title:"",category:"Voice-over",sceneId:"",shotId:"",start:"00:00",duration:"",notes:""});setAudioFile(null);setAudioPreview("");setNotice("Audio track berhasil disimpan.");
     } catch(err){setNotice(err.message||"Gagal menyimpan audio.");}
   }
+
+  function buildVoiceoverScript(){
+    if(!activeProject)return;
+    const chars=activeProject.characters||[];
+    const lines=(activeProject.scenes||[]).flatMap(scene=>(scene.shots||[]).map(shot=>{
+      const character=chars.find(c=>c.id===shot.characterId)||chars[0];
+      const spoken=(shot.dialogue||"").trim();
+      const text=spoken || (shot.action||scene.summary||"").trim();
+      if(!text)return null;
+      return (character?.name?character.name+": ":"") + text;
+    }).filter(Boolean));
+    const script=lines.join("\\n\\n");
+    if(!script){setNotice("Belum ada dialog atau aksi pada shot untuk menyusun naskah. Isi dialog/aksi terlebih dahulu.");return;}
+    setVoiceoverText(script);
+    setNotice("Naskah voiceover berhasil disusun dari dialog dan aksi shot. Periksa dan edit sebelum diputar.");
+  }
+  function previewVoiceover(){
+    if(!ttsSupported||!voiceoverText.trim()){setNotice("TTS tidak tersedia atau naskah masih kosong.");return;}
+    window.speechSynthesis.cancel();
+    const chunks=voiceoverText.split(/\\n+/).map(x=>x.trim()).filter(Boolean);
+    const chosen=ttsVoices.find(v=>v.name===selectedTtsVoice)||ttsVoices.find(v=>/^id(-|_)/i.test(v.lang))||ttsVoices.find(v=>/^en/i.test(v.lang));
+    const character=(activeProject?.characters||[]).find(c=>c.id===voiceCharacterId);
+    const gender=(character?.gender||"").toLowerCase();
+    const emotionSettings={
+      "Natural":{rate:voiceRate,pitch:voicePitch},
+      "Romantis":{rate:Math.min(voiceRate,0.88),pitch:Math.min(voicePitch+0.08,1.3)},
+      "Sedih":{rate:Math.min(voiceRate,0.82),pitch:Math.max(voicePitch-0.08,0.7)},
+      "Tegang":{rate:Math.min(voiceRate+0.08,1.12),pitch:Math.min(voicePitch+0.12,1.35)},
+      "Marah":{rate:Math.min(voiceRate+0.12,1.18),pitch:Math.min(voicePitch+0.18,1.4)},
+      "Ceria":{rate:Math.min(voiceRate+0.08,1.15),pitch:Math.min(voicePitch+0.2,1.45)},
+      "Berbisik":{rate:Math.max(voiceRate-0.12,0.72),pitch:Math.max(voicePitch-0.12,0.7)}
+    };
+    const settings=emotionSettings[voiceEmotion]||emotionSettings.Natural;
+    chunks.forEach((chunk,index)=>{
+      const utterance=new SpeechSynthesisUtterance(chunk.replace(/^[^:]{1,40}:\\s*/,""));
+      utterance.lang=chosen?.lang||"id-ID";
+      if(chosen)utterance.voice=chosen;
+      utterance.rate=settings.rate;utterance.pitch=settings.pitch;
+      utterance.volume=1;
+      if(index===0)utterance.onstart=()=>setNotice("Memutar preview TTS. Suara mengikuti voice yang tersedia di perangkat/browser.");
+      window.speechSynthesis.speak(utterance);
+    });
+  }
+  function stopVoiceover(){if(ttsSupported)window.speechSynthesis.cancel();}
+  async function saveVoiceoverText(){
+    if(!activeProject)return;
+    const updated={...activeProject,voiceoverText,voiceoverSettings:{characterId:voiceCharacterId,emotion:voiceEmotion,rate:voiceRate,pitch:voicePitch,voice:selectedTtsVoice},updatedAt:Date.now()};
+    await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Naskah dan pengaturan voiceover tersimpan.");
+  }
   async function deleteAudioTrack(item) {
     if(!confirm('Hapus audio "'+item.title+'"?')) return;
     const updated={...activeProject,audioTracks:(activeProject.audioTracks||[]).filter(x=>x.id!==item.id),updatedAt:Date.now()};
@@ -626,7 +694,28 @@ export default function App() {
         </section>
 
 
-        <section className="audio-studio" id="audio-studio">
+        <section className="audio-studio" id="audio-studio"><div className="voiceover-panel">
+            <div className="modal-head"><div><div className="eyebrow">FREE DEVICE TTS</div><h2><Mic2 size={18}/> Auto Voiceover</h2></div><span className="tts-free-tag">GRATIS</span></div>
+            <p className="voiceover-help">Susun naskah dari dialog/aksi shot, pilih karakter dan emosi, lalu dengarkan preview dengan suara TTS yang tersedia di Android/browser.</p>
+            <div className="form-row">
+              <label>Karakter<select value={voiceCharacterId} onChange={e=>setVoiceCharacterId(e.target.value)}><option value="">Narator / default</option>{(activeProject.characters||[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+              <label>Emosi<select value={voiceEmotion} onChange={e=>setVoiceEmotion(e.target.value)}>{["Natural","Romantis","Sedih","Tegang","Marah","Ceria","Berbisik"].map(x=><option key={x}>{x}</option>)}</select></label>
+            </div>
+            <label>Voice perangkat<select value={selectedTtsVoice} onChange={e=>setSelectedTtsVoice(e.target.value)}><option value="">Otomatis — Bahasa Indonesia jika tersedia</option>{ttsVoices.map(v=><option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}</select></label>
+            <div className="form-row">
+              <label>Tempo <strong>{Number(voiceRate).toFixed(2)}×</strong><input type="range" min="0.7" max="1.2" step="0.05" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))}/></label>
+              <label>Pitch <strong>{Number(voicePitch).toFixed(2)}</strong><input type="range" min="0.7" max="1.4" step="0.05" value={voicePitch} onChange={e=>setVoicePitch(Number(e.target.value))}/></label>
+            </div>
+            <label>Naskah voiceover<textarea rows="7" value={voiceoverText} onChange={e=>setVoiceoverText(e.target.value)} placeholder="Klik Susun Naskah Otomatis atau tulis dialog di sini..."/></label>
+            <div className="voiceover-actions">
+              <button type="button" className="secondary-btn" onClick={buildVoiceoverScript}><WandSparkles size={15}/> Susun naskah otomatis</button>
+              <button type="button" className="primary-btn" onClick={previewVoiceover} disabled={!ttsSupported||!voiceoverText.trim()}><Mic2 size={15}/> Preview suara</button>
+              <button type="button" className="secondary-btn" onClick={stopVoiceover}>Stop</button>
+              <button type="button" className="secondary-btn" onClick={saveVoiceoverText}>Simpan naskah</button>
+            </div>
+            {!ttsSupported&&<div className="identity-note">Browser ini tidak menyediakan Web Speech TTS. Coba Chrome Android terbaru.</div>}
+            <small className="voiceover-disclaimer">TTS gratis memakai mesin suara perangkat/browser, bukan voice cloning. Kualitas, pilihan suara, dan bahasa bergantung pada Android/browser. Preview ini belum menjadi file MP3/WAV dan belum otomatis masuk ke hasil render.</small>
+          </div>
           <div className="module-head"><div><div className="eyebrow">MODULE 09 · AUDIO & SOUND DESIGN</div><h2>Audio & Sound Design Studio</h2><p>Kelola voice-over, dialog, musik, ambience, dan efek suara untuk setiap scene atau shot.</p></div><div className="module-icon"><AudioLines size={24}/></div></div>
           <div className="identity-note"><ShieldCheck size={18}/><div><b>Local audio library</b><span>File audio disimpan di browser perangkat ini dan ikut dalam backup JSON. Maksimal 20 MB per file. Ini adalah pengelola audio produksi, bukan mixer atau editor multitrack.</span></div></div>
           <form className="character-form" onSubmit={addAudioTrack}>
