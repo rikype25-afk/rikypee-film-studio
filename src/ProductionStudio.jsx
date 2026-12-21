@@ -36,7 +36,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
   async function updateDuration(id,value){const next=clips.map(c=>c.id===id?{...c,duration:seconds(value)}:c);setClips(next);await persist(next,audio);}
   async function addAudio(file){if(!file)return;if(file.size>20*1024*1024){onNotice?.("Audio maksimal 20 MB.");return;}const item={name:file.name,dataUrl:await readFile(file),type:file.type};setAudio(item);await persist(clips,item);}
   const total=clips.reduce((sum,c)=>sum+seconds(c.duration),0);
-  const canvasSize=ratio==="9:16"?(quality==="1080"?[1080,1920]:[720,1280]):(quality==="1080"?[1920,1080]:[1280,720]);
+  const canvasSize=ratio==="9:16"?(quality==="1080"?[1080,1920]:[720,1280]):ratio==="1:1"?(quality==="1080"?[1080,1080]:[720,720]):(quality==="1080"?[1920,1080]:[1280,720]);
   async function render(){
     if(!clips.length){onNotice?.("Tambahkan media ke timeline terlebih dahulu.");return;}
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
