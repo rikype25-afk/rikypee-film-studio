@@ -240,7 +240,7 @@ export default function App() {
         const prev=shots[i-1].continuity||{}, current=shots[i].continuity||{};
         ["costume","lighting","time"].forEach(field=>{
           const a=String(prev[field]||"").trim().toLowerCase(),b=String(current[field]||"").trim().toLowerCase();
-          if(a&&b&&a!==b)warnings.push({scene:scene.title,from:shots[i-1].title,to:shots[i].title,field,message:field+" berubah dari \\""+prev[field]+"\\" menjadi \\""+current[field]+"\\"."});
+          if(a&&b&&a!==b)warnings.push({scene:scene.title,from:shots[i-1].title,to:shots[i].title,field,message:field+" berubah dari "+prev[field]+" menjadi "+current[field]+"."});
         });
       }
     });
