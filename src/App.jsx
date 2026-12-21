@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -42,6 +42,9 @@ export default function App() {
   const [showShotForm, setShowShotForm] = useState(false);
   const [shotForm, setShotForm] = useState(blankShot);
   const [editingShotId, setEditingShotId] = useState(null);
+  const [assetForm, setAssetForm] = useState({title:"",category:"Referensi karakter",sceneId:"",shotId:"",notes:""});
+  const [assetFile, setAssetFile] = useState(null);
+  const [assetPreview, setAssetPreview] = useState("");
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
@@ -161,6 +164,35 @@ export default function App() {
     const updated={...activeProject,scenes,updatedAt:Date.now()};
     await saveProject(updated); setActiveProject(updated); await refresh();
     setNotice("Catatan produksi tersimpan.");
+  }
+
+  async function addAsset(e) {
+    e.preventDefault();
+    if(!activeProject || !assetFile || !assetForm.title.trim()) return;
+    if(assetFile.size > 12*1024*1024) { setNotice("File terlalu besar. Maksimal 12 MB sebelum kompresi."); return; }
+    try {
+      const dataUrl = await new Promise((resolve,reject)=>{
+        const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(new Error("File tidak dapat dibaca.")); reader.readAsDataURL(assetFile);
+      });
+      const image = await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("Format gambar tidak didukung."));img.src=dataUrl;});
+      const max=1600, scale=Math.min(1,max/Math.max(image.width,image.height));
+      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+      const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const optimized=canvas.toDataURL("image/jpeg",0.84);
+      const item={id:"AST-"+Date.now().toString(36).toUpperCase(),title:assetForm.title.trim(),category:assetForm.category,sceneId:assetForm.sceneId,shotId:assetForm.shotId,notes:assetForm.notes,dataUrl:optimized,width:canvas.width,height:canvas.height,createdAt:Date.now(),fileName:assetFile.name};
+      const updated={...activeProject,assets:[...(activeProject.assets||[]),item],updatedAt:Date.now()};
+      await saveProject(updated);setActiveProject(updated);await refresh();setAssetForm({title:"",category:"Referensi karakter",sceneId:"",shotId:"",notes:""});setAssetFile(null);setAssetPreview("");setNotice("Asset berhasil disimpan ke perangkat.");
+    } catch(err) { setNotice(err.message||"Gagal menyimpan asset."); }
+  }
+  async function deleteAsset(asset) {
+    if(!confirm('Hapus asset "'+asset.title+'"?')) return;
+    const updated={...activeProject,assets:(activeProject.assets||[]).filter(x=>x.id!==asset.id),updatedAt:Date.now()};
+    await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Asset dihapus.");
+  }
+  function assetFileChanged(file) {
+    setAssetFile(file||null);
+    if(!file){setAssetPreview("");return;}
+    const reader=new FileReader();reader.onload=()=>setAssetPreview(reader.result);reader.readAsDataURL(file);
   }
 
   function runQualityChecks() {
@@ -314,6 +346,22 @@ export default function App() {
               {shots.length ? <div className="production-shot-list">{shots.map(({scene,shot},index)=><article className="production-shot" key={shot.id}><div className="production-shot-top"><div><div className="character-kicker">{scene.title} · SHOT {String(index+1).padStart(2,"0")}</div><h3>{shot.title}</h3><p>{shot.framing} · {shot.duration}</p></div><span className={"production-status status-"+(shot.productionStatus||"planned")}>{stages.find(s=>s.id===(shot.productionStatus||"planned"))?.label||"Direncanakan"}</span></div><label>Status produksi<select value={shot.productionStatus||"planned"} onChange={e=>updateShotProductionStatus(scene.id,shot.id,e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Catatan / revisi<textarea rows="2" defaultValue={shot.productionNote||""} key={shot.id+"-"+(shot.productionNote||"")} placeholder="Contoh: perbaiki ekspresi, samakan kostum dengan reference..." onBlur={e=>{if(e.target.value!==(shot.productionNote||"")) updateShotProductionNote(scene.id,shot.id,e.target.value);}}/></label></article>)}</div> : <div className="empty"><div className="empty-icon"><Clapperboard size={27}/></div><h3>Belum ada shot untuk dilacak</h3><p>Tambahkan scene dan shot terlebih dahulu. Semua shot akan muncul otomatis di Production Tracker.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
             </>;
           })()}
+        </section>
+
+        <section className="asset-library" id="asset-library">
+          <div className="module-head"><div><div className="eyebrow">MODULE 07 · ASSET LIBRARY</div><h2>Asset Library</h2><p>Kumpulkan referensi karakter, environment, properti, dan hasil visual shot dalam satu proyek.</p></div><div className="module-icon"><Package size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Local asset storage</b><span>Gambar dikompresi ke JPEG maksimal 1600 px dan disimpan bersama data proyek di browser perangkat ini. Backup JSON ikut membawa asset; file besar dapat memenuhi kuota penyimpanan browser.</span></div></div>
+          <form className="character-form" onSubmit={addAsset}>
+            <div className="modal-head"><div><div className="eyebrow">ADD PRODUCTION ASSET</div><h2>Tambah asset gambar</h2></div><ImagePlus size={22}/></div>
+            <label>Nama asset<input required maxLength="100" value={assetForm.title} onChange={e=>setAssetForm({...assetForm,title:e.target.value})} placeholder="Contoh: Siwan — referensi wajah depan"/></label>
+            <div className="form-row"><label>Kategori<select value={assetForm.category} onChange={e=>setAssetForm({...assetForm,category:e.target.value})}><option>Referensi karakter</option><option>Environment</option><option>Properti</option><option>Hasil shot</option><option>Lainnya</option></select></label><label>Scene terkait<select value={assetForm.sceneId} onChange={e=>setAssetForm({...assetForm,sceneId:e.target.value,shotId:""})}><option value="">Tidak terkait</option>{(activeProject.scenes||[]).map(sc=><option key={sc.id} value={sc.id}>{sc.title}</option>)}</select></label></div>
+            <label>Shot terkait (opsional)<select value={assetForm.shotId} onChange={e=>setAssetForm({...assetForm,shotId:e.target.value})}><option value="">Tidak terkait</option>{(activeProject.scenes||[]).filter(sc=>!assetForm.sceneId||sc.id===assetForm.sceneId).flatMap(sc=>(sc.shots||[]).map(sh=><option key={sh.id} value={sh.id}>{sc.title} — {sh.title}</option>))}</select></label>
+            <label>File gambar<input required type="file" accept="image/*" onChange={e=>assetFileChanged(e.target.files?.[0])}/></label>
+            {assetPreview&&<img className="asset-upload-preview" src={assetPreview} alt="Pratinjau asset yang akan disimpan"/>}
+            <label>Catatan<textarea rows="2" value={assetForm.notes} onChange={e=>setAssetForm({...assetForm,notes:e.target.value})} placeholder="Versi, detail kontinuitas, atau instruksi penggunaan..."/></label>
+            <button className="primary-btn submit-btn" type="submit" disabled={!assetFile}><ImagePlus size={16}/> Simpan asset</button>
+          </form>
+          {(activeProject.assets||[]).length ? <div className="asset-grid">{activeProject.assets.map(asset=><article className="asset-card" key={asset.id}><img src={asset.dataUrl} alt={asset.title}/><div className="asset-card-info"><span>{asset.category}</span><h3>{asset.title}</h3><p>{asset.notes||"Tidak ada catatan."}</p><small>{asset.width} × {asset.height} px</small><button className="copy-btn" onClick={()=>deleteAsset(asset)}><Trash2 size={13}/> Hapus asset</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><ImageIcon size={27}/></div><h3>Belum ada asset</h3><p>Unggah gambar referensi pertama untuk membangun pustaka visual proyek.</p></div>}
         </section>
 
         <section className="quality-control" id="quality-control">
