@@ -1,0 +1,100 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Film, Sparkles, Upload, Trash2, Play, Square, Download, Copy, Clapperboard, Music2, AlertTriangle, CheckCircle2 } from "lucide-react";
+
+const readFile = file => new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+const makeId = () => "clip-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+const seconds = value => Math.max(1,Math.min(120,Number(value)||5));
+
+export default function ProductionStudio({project,onSave,onNotice}) {
+  const [clips,setClips]=useState(project.productionClips||[]);
+  const [audio,setAudio]=useState(project.productionAudio||null);
+  const [busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState(0);
+  const [previewIndex,setPreviewIndex]=useState(0);
+  const [quality,setQuality]=useState("720");
+  const [ratio,setRatio]=useState(project.ratio==="9:16"?"9:16":"16:9");
+  const [status,setStatus]=useState("");
+  const canvasRef=useRef(null);
+  const stopRef=useRef(false);
+  const videoRef=useRef(null);
+  const allShots=useMemo(()=> (project.scenes||[]).flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot}))),[project]);
+  useEffect(()=>{setClips(project.productionClips||[]);setAudio(project.productionAudio||null);},[project.id]);
+  const persist=async(nextClips=clips,nextAudio=audio)=>{const updated={...project,productionClips:nextClips,productionAudio:nextAudio,updatedAt:Date.now()};await onSave(updated);};
+  async function importMedia(files,shotId=""){
+    const next=[...clips];
+    for(const file of Array.from(files||[])){
+      if(!file.type.startsWith("image/")&&!file.type.startsWith("video/"))continue;
+      if(file.size>15*1024*1024){onNotice?.("File "+file.name+" melebihi batas 15 MB.");continue;}
+      const dataUrl=await readFile(file);
+      const shot=allShots.find(x=>x.shot.id===shotId);
+      next.push({id:makeId(),name:file.name,type:file.type.startsWith("video/")?"video":"image",dataUrl,duration:shot?seconds(shot.shot.duration):5,shotId,sceneId:shot?.scene.id||"",createdAt:Date.now()});
+    }
+    setClips(next);await persist(next,audio);onNotice?.("Media berhasil ditambahkan ke timeline.");
+  }
+  async function removeClip(id){const next=clips.filter(x=>x.id!==id);setClips(next);await persist(next,audio);}
+  async function moveClip(index,delta){const next=[...clips];const target=index+delta;if(target<0||target>=next.length)return;[next[index],next[target]]=[next[target],next[index]];setClips(next);await persist(next,audio);}
+  async function updateDuration(id,value){const next=clips.map(c=>c.id===id?{...c,duration:seconds(value)}:c);setClips(next);await persist(next,audio);}
+  async function addAudio(file){if(!file)return;if(file.size>20*1024*1024){onNotice?.("Audio maksimal 20 MB.");return;}const item={name:file.name,dataUrl:await readFile(file),type:file.type};setAudio(item);await persist(clips,item);}
+  const total=clips.reduce((sum,c)=>sum+seconds(c.duration),0);
+  const canvasSize=ratio==="9:16"?(quality==="1080"?[1080,1920]:[720,1280]):(quality==="1080"?[1920,1080]:[1280,720]);
+  async function render(){
+    if(!clips.length){onNotice?.("Tambahkan media ke timeline terlebih dahulu.");return;}
+    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
+    setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
+    const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
+    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;
+    try{
+      if(audio?.dataUrl){
+        audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
+        audioContext=new (window.AudioContext||window.webkitAudioContext)();const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();source.connect(destination);source.connect(audioContext.destination);destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));await audioContext.resume();await audioElement.play().catch(()=>{});
+      }
+      const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
+      const recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:quality==="1080"?6500000:3500000}:undefined);
+      const chunks=[];recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+      const done=new Promise(resolve=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||"video/webm"}));});
+      recorder.start(500);
+      const drawCover=(source)=>{const sw=source.videoWidth||source.naturalWidth||canvas.width;const sh=source.videoHeight||source.naturalHeight||canvas.height;const scale=Math.max(canvas.width/sw,canvas.height/sh);const w=sw*scale,h=sh*scale;ctx.fillStyle="#08070b";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,(canvas.width-w)/2,(canvas.height-h)/2,w,h);};
+      let elapsed=0;
+      for(let i=0;i<clips.length&&!stopRef.current;i++){
+        const clip=clips[i];setStatus("Merender shot "+(i+1)+" dari "+clips.length);
+        let source;
+        if(clip.type==="image"){source=new Image();source.src=clip.dataUrl;await new Promise((res,rej)=>{source.onload=res;source.onerror=rej;});}
+        else {source=document.createElement("video");source.src=clip.dataUrl;source.muted=true;source.playsInline=true;source.preload="auto";await new Promise((res,rej)=>{source.onloadeddata=res;source.onerror=rej;});source.currentTime=0;await source.play().catch(()=>{});}
+        const duration=seconds(clip.duration)*1000;const start=performance.now();
+        while(performance.now()-start<duration&&!stopRef.current){
+          if(clip.type==="video"&&source.ended){source.currentTime=0;await source.play().catch(()=>{});}
+          drawCover(source);await new Promise(res=>setTimeout(res,1000/24));
+          const local=Math.min(1,(performance.now()-start)/duration);setProgress(Math.round(((elapsed+local*seconds(clip.duration))/Math.max(total,1))*100));
+        }
+        elapsed+=seconds(clip.duration);if(clip.type==="video")source.pause();
+      }
+      recorder.stop();const blob=await done;stream.getTracks().forEach(t=>t.stop());audioElement?.pause();await audioContext?.close();
+      if(stopRef.current){setStatus("Render dihentikan.");return;}
+      const ext=blob.type.includes("mp4")?"mp4":"webm";const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(blob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
+    }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
+    finally{setBusy(false);}
+  }
+  const promptFor=({scene,shot})=>[
+    "CINEMATIC AI VIDEO PROMPT", "PROJECT: "+project.title,"SCENE: "+scene.title,"SHOT: "+shot.title,
+    "ACTION: "+(shot.action||shot.description||""),"FRAMING: "+(shot.framing||shot.shotSize||"cinematic composition"),
+    "CAMERA: "+(shot.cameraAngle||"eye-level")+" · "+(shot.cameraMovement||"smooth controlled movement"),
+    "DURATION: "+seconds(shot.duration)+" seconds","STYLE: "+(project.visualStyle||"Cinematic realistis"),
+    "CONTINUITY: preserve the exact character identity, face, hairstyle, wardrobe, props, environment layout and lighting from the supplied reference images.",
+    "MOTION: natural believable human movement, stable anatomy, coherent physics, subtle expressions, no sudden camera changes.",
+    "NEGATIVE: no identity drift, no wardrobe changes, no extra people, no deformed hands, no flicker, no text, no watermark."
+  ].join("\n");
+  return <section className="production-studio" id="production-studio">
+    <div className="module-head"><div><div className="eyebrow">MODULE 13 · CINEMATIC PRODUCTION</div><h2>AI Video & Render Studio</h2><p>Siapkan prompt video per shot, susun klip, tambahkan audio, dan render langsung dari browser.</p></div><div className="module-icon"><Film size={24}/></div></div>
+    <div className="engine-status-grid"><div className="engine-status"><Sparkles size={18}/><b>AI Video Generation</b><span>Prompt siap digunakan · model AI eksternal belum terhubung</span><small>Unggah hasil generasi AI ke timeline untuk diedit.</small></div><div className="engine-status"><Clapperboard size={18}/><b>Browser Render Engine</b><span className="engine-ready"><CheckCircle2 size={13}/> Aktif</span><small>Render memakai Canvas + MediaRecorder perangkat.</small></div></div>
+    <div className="production-subhead"><div><h3>AI Video Prompt Queue</h3><p>Prompt disusun otomatis dari shot yang sudah dibuat.</p></div><span>{allShots.length} SHOT</span></div>
+    {allShots.length?<div className="video-prompt-list">{allShots.map(({scene,shot},i)=><article className="video-prompt-card" key={shot.id}><div><b>{String(i+1).padStart(2,"0")} · {shot.title||"Shot tanpa judul"}</b><small>{scene.title} · {seconds(shot.duration)} detik</small></div><button className="secondary-btn small" onClick={()=>{navigator.clipboard?.writeText(promptFor({scene,shot}));onNotice?.("Prompt video disalin.");}}><Copy size={14}/> Salin prompt</button><label className="upload-video-btn"><Upload size={14}/> Tambah hasil video/gambar<input hidden type="file" accept="image/*,video/*" onChange={e=>importMedia(e.target.files,shot.id)}/></label></article>)}</div>:<div className="empty compact-empty">Belum ada shot. Buat shot terlebih dahulu.</div>}
+    <div className="production-subhead"><div><h3>Timeline Editor</h3><p>Susun media sesuai urutan cerita. File disimpan dalam data proyek lokal.</p></div><span>{clips.length} KLIP · {total} DETIK</span></div>
+    <div className="editor-toolbar"><label className="primary-btn"><Upload size={15}/> Import media<input hidden multiple type="file" accept="image/*,video/*" onChange={e=>importMedia(e.target.files)}/></label><label className="secondary-btn"><Music2 size={15}/> Tambah musik/audio<input hidden type="file" accept="audio/*" onChange={e=>addAudio(e.target.files?.[0])}/></label><label className="secondary-btn">Resolusi<select value={quality} onChange={e=>setQuality(e.target.value)}><option value="720">720p · ringan</option><option value="1080">1080p · berat</option></select></label><label className="secondary-btn">Rasio<select value={ratio} onChange={e=>setRatio(e.target.value)}><option>9:16</option><option>16:9</option><option>1:1</option></select></label></div>
+    {audio&&<div className="audio-attached"><Music2 size={15}/><span>{audio.name}</span><button className="copy-btn" onClick={async()=>{setAudio(null);await persist(clips,null);}}>Hapus audio</button></div>}
+    <div className="timeline-clip-list">{clips.length?clips.map((clip,i)=><article className={"timeline-clip "+(previewIndex===i?"selected":"")} key={clip.id} onClick={()=>setPreviewIndex(i)}><div className="clip-thumb">{clip.type==="image"?<img src={clip.dataUrl} alt="Preview klip"/>:<video src={clip.dataUrl} muted playsInline/>}</div><div className="clip-info"><b>{i+1}. {clip.name}</b><small>{clip.type.toUpperCase()} {clip.shotId?"· Terhubung ke shot":""}</small><label>Durasi (detik)<input type="number" min="1" max="120" value={clip.duration} onChange={e=>updateDuration(clip.id,e.target.value)} onClick={e=>e.stopPropagation()}/></label></div><div className="clip-actions"><button className="icon-btn" disabled={i===0} onClick={e=>{e.stopPropagation();moveClip(i,-1)}} aria-label="Geser ke atas">↑</button><button className="icon-btn" disabled={i===clips.length-1} onClick={e=>{e.stopPropagation();moveClip(i,1)}} aria-label="Geser ke bawah">↓</button><button className="icon-btn danger" onClick={e=>{e.stopPropagation();removeClip(clip.id)}} aria-label="Hapus klip"><Trash2 size={15}/></button></div></article>):<div className="empty compact-empty"><Upload size={22}/><b>Timeline masih kosong</b><span>Tambahkan gambar atau video hasil produksi untuk mulai menyusun film.</span></div>}</div>
+    <div className="render-panel"><div><b>Final Video Render</b><span>Output {canvasSize[0]} × {canvasSize[1]} · 24 fps · estimasi {total} detik</span><small>Format mengikuti dukungan MediaRecorder browser. Chrome Android umumnya menghasilkan WebM; MP4 hanya jika browser mendukung encoder MP4.</small></div><button className="primary-btn" disabled={busy||!clips.length} onClick={render}>{busy?<><span className="spinner"/> Rendering {progress}%</>:<><Film size={16}/> Render & Download</>}</button>{busy&&<button className="secondary-btn" onClick={()=>{stopRef.current=true;}}>Stop render</button>}{status&&<div className="render-status">{status}</div>}{busy&&<div className="render-progress"><i style={{width:progress+"%"}}/></div>}</div>
+    <div className="render-note"><AlertTriangle size={16}/><span>Generasi AI video belum aktif tanpa koneksi model. Render browser memproses media yang sudah tersedia; untuk proyek panjang atau 1080p, gunakan perangkat dengan RAM cukup. Data proyek dan media tetap tersimpan lokal dan perlu backup JSON.</span></div>
+    <canvas ref={canvasRef} className="render-canvas-hidden"/>
+  </section>;
+}
