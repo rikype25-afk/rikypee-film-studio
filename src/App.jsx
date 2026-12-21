@@ -171,6 +171,53 @@ export default function App() {
     const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="rikypee-timeline-"+(activeProject.title||"project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".csv";link.click();URL.revokeObjectURL(url);
     setNotice("Daftar timeline berhasil diekspor ke CSV.");
   }
+  function exportFinalReport() {
+    const scenes=activeProject.scenes||[];
+    const shots=scenes.flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot})));
+    const approved=shots.filter(x=>x.shot.productionStatus==="approved").length;
+    const lines=[
+      "RIKYPEE FILM STUDIO — FINAL PRODUCTION REPORT",
+      "Proyek: "+activeProject.title,
+      "Genre: "+activeProject.genre,
+      "Durasi target: "+activeProject.duration,
+      "Rasio: "+activeProject.ratio,
+      "Gaya visual: "+activeProject.visualStyle,
+      "Dibuat: "+new Date(activeProject.createdAt||Date.now()).toLocaleString("id-ID"),
+      "Diekspor: "+new Date().toLocaleString("id-ID"),
+      "",
+      "RINGKASAN",
+      "Karakter: "+(activeProject.characters||[]).length,
+      "Lokasi: "+(activeProject.locations||[]).length,
+      "Scene: "+scenes.length,
+      "Shot: "+shots.length,
+      "Shot disetujui: "+approved,
+      "Asset gambar: "+(activeProject.assets||[]).length,
+      "Audio track: "+(activeProject.audioTracks||[]).length,
+      "",
+      "DAFTAR SCENE & SHOT"
+    ];
+    scenes.forEach((scene,i)=>{
+      lines.push("",(i+1)+". "+scene.title+" ["+((activeProject.locations||[]).find(l=>l.id===scene.locationId)?.name||"Lokasi belum dipilih")+"]");
+      (scene.shots||[]).forEach((shot,j)=>lines.push("  "+(j+1)+". "+shot.title+" | "+shot.duration+" | "+shot.framing+" | "+(shot.productionStatus||"planned")+" | "+(shot.action||"Tanpa deskripsi aksi")));
+    });
+    lines.push("","DAFTAR ASSET");
+    (activeProject.assets||[]).forEach((item,i)=>lines.push((i+1)+". "+item.title+" | "+item.category+" | "+(item.fileName||"")));
+    lines.push("","DAFTAR AUDIO");
+    (activeProject.audioTracks||[]).forEach((item,i)=>lines.push((i+1)+". "+item.title+" | "+item.category+" | mulai "+(item.start||"00:00")+" | "+(item.fileName||"")));
+    lines.push("","Catatan: laporan ini merangkum data produksi. Ini bukan hasil render video atau validasi kualitas visual otomatis.");
+    const blob=new Blob([lines.join("\\n")],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="rikypee-final-report-"+(activeProject.title||"project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".txt";link.click();URL.revokeObjectURL(url);
+    setNotice("Laporan produksi akhir berhasil diekspor.");
+  }
+  function exportActiveProjectPackage() {
+    const payload={app:"RIKYPEE FILM STUDIO",schemaVersion:2,exportedAt:new Date().toISOString(),projects:[activeProject]};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="rikypee-project-"+(activeProject.title||"project").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json";link.click();URL.revokeObjectURL(url);
+    setNotice("Paket proyek aktif berhasil diekspor.");
+  }
+
   function shotPrompt(scene, shot) {
     const loc=(activeProject.locations||[]).find(x=>x.id===scene.locationId);
     const chars=(activeProject.characters||[]).map(c=>c.name+" ("+c.gender+", "+c.age+", wajah: "+c.face+", rambut: "+c.hair+", kostum: "+c.outfit+")").join("; ");
@@ -446,6 +493,31 @@ export default function App() {
             <button className="primary-btn submit-btn" type="submit" disabled={!audioFile}><AudioLines size={16}/> Simpan audio</button>
           </form>
           {(activeProject.audioTracks||[]).length ? <div className="audio-track-list">{activeProject.audioTracks.map((item,index)=><article className="audio-track-card" key={item.id}><div className="audio-track-icon">{item.category==="Voice-over"||item.category==="Dialog"?<Mic2 size={20}/>:<Music2 size={20}/>}</div><div className="audio-track-info"><div className="audio-track-meta"><span>{item.category}</span><small>TRACK {String(index+1).padStart(2,"0")}</small></div><h3>{item.title}</h3><p>{item.sceneId?(activeProject.scenes||[]).find(sc=>sc.id===item.sceneId)?.title||"Scene terhapus":"Tanpa scene"} · Mulai {item.start||"00:00"} {item.duration?"· "+item.duration:""}</p>{item.notes&&<p>{item.notes}</p>}<audio controls preload="metadata" src={item.dataUrl}/><small>{item.fileName}</small><button className="copy-btn" onClick={()=>deleteAudioTrack(item)}><Trash2 size={13}/> Hapus audio</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><AudioLines size={27}/></div><h3>Belum ada audio</h3><p>Tambahkan voice-over, dialog, musik, ambience, atau sound effect pertama.</p></div>}
+        </section>
+
+        <section className="final-production" id="final-production">
+          <div className="module-head"><div><div className="eyebrow">MODULE 10 · FINAL PRODUCTION</div><h2>Final Production & Export Studio</h2><p>Periksa kesiapan seluruh komponen dan siapkan laporan akhir serta paket data proyek.</p></div><div className="module-icon"><Package size={24}/></div></div>
+          {(() => {
+            const chars=activeProject.characters||[], locations=activeProject.locations||[], scenes=activeProject.scenes||[], assets=activeProject.assets||[], audio=activeProject.audioTracks||[];
+            const shots=scenes.flatMap(scene=>scene.shots||[]);
+            const approved=shots.filter(shot=>shot.productionStatus==="approved").length;
+            const checks=[
+              {label:"Profil karakter tersedia",ok:chars.length>0,detail:chars.length+" karakter"},
+              {label:"Environment tersedia",ok:locations.length>0,detail:locations.length+" lokasi"},
+              {label:"Scene sudah dibuat",ok:scenes.length>0,detail:scenes.length+" scene"},
+              {label:"Shot dan prompt siap",ok:shots.length>0,detail:shots.length+" shot terdaftar"},
+              {label:"Semua shot disetujui",ok:shots.length>0&&approved===shots.length,detail:approved+" dari "+shots.length+" shot disetujui"},
+              {label:"Asset visual tersedia",ok:assets.length>0,detail:assets.length+" asset gambar"},
+              {label:"Audio produksi tersedia",ok:audio.length>0,detail:audio.length+" audio track"}
+            ];
+            const ready=checks.filter(item=>item.ok).length;
+            return <>
+              <div className="final-summary"><div><span>FINAL READINESS</span><strong>{Math.round(ready/checks.length*100)}%</strong><div className="progress-track"><i style={{width:(ready/checks.length*100)+"%"}}/></div><small>{ready} dari {checks.length} checklist terpenuhi</small></div><div className="final-count-grid">{[{label:"Karakter",value:chars.length},{label:"Lokasi",value:locations.length},{label:"Scene",value:scenes.length},{label:"Shot",value:shots.length},{label:"Asset",value:assets.length},{label:"Audio",value:audio.length}].map(item=><div className="final-count" key={item.label}><strong>{item.value}</strong><span>{item.label}</span></div>)}</div></div>
+              <div className="final-checklist">{checks.map(item=><div className="final-check" key={item.label}><span className={item.ok?"final-check-ok":"final-check-review"}>{item.ok?"✓":"!"}</span><div><b>{item.label}</b><small>{item.detail}</small></div><strong>{item.ok?"PASS":"REVIEW"}</strong></div>)}</div>
+              <div className="identity-note"><ShieldCheck size={18}/><div><b>Final handoff</b><span>Ekspor laporan TXT untuk ringkasan produksi atau JSON untuk memindahkan satu proyek lengkap, termasuk data asset dan audio. Video final tetap dirender di aplikasi editing eksternal.</span></div></div>
+              <div className="final-export-actions"><button className="primary-btn" onClick={exportFinalReport}><Download size={16}/> Ekspor laporan akhir</button><button className="secondary-btn" onClick={exportActiveProjectPackage}><Package size={16}/> Ekspor paket proyek JSON</button></div>
+            </>;
+          })()}
         </section>
 
         <section className="quality-control" id="quality-control">
