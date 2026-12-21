@@ -175,3 +175,27 @@ footer{font-family:'Poppins',sans-serif;font-size:8px;letter-spacing:1px}
   .module-head h2{font-size:18px}
   .character-card{padding:10px}
 }
+
+
+/* Reduce visual noise inside the production workspace */
+.module-head .eyebrow{display:none}
+.module-head{padding-top:20px;margin-top:22px;border-top:1px solid #292631}
+.module-head h2{margin-top:0}
+.production-studio,.auto-production,.voiceover-panel{
+  background:#191820!important;border-color:#302d38!important;box-shadow:none!important
+}
+.production-studio{padding:17px;border-radius:13px}
+.auto-production{padding:16px;border-radius:13px}
+.engine-status,.video-prompt-card,.render-panel,.timeline-clip,
+.production-shot,.timeline-scene,.audio-track-card{
+  background:#1d1b24!important;border-color:#302d38!important
+}
+.engine-status-grid{gap:9px}
+.production-subhead h3{font-family:'Poppins',sans-serif;font-weight:700}
+.production-subhead>span{letter-spacing:.03em}
+.voiceover-panel .modal-head h2{font-family:'Poppins',sans-serif;font-weight:700}
+@media(max-width:620px){
+  .module-head{margin-top:18px;padding-top:16px}
+  .production-studio{padding:13px}
+  .auto-production{padding:13px}
+}
