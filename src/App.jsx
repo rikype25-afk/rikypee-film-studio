@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package, Scissors, ArrowUp, ArrowDown } from "lucide-react";
+import { Film, Plus, Search, Download, Upload, Clapperboard, Clock3, Trash2, X, Sparkles, HardDrive, ShieldCheck, ChevronRight, ArrowLeft, Copy, Users, UserRound, Pencil, WandSparkles, MapPin, Camera, FileText, ClipboardCheck, ImagePlus, Image as ImageIcon, Package, Scissors, ArrowUp, ArrowDown, AudioLines, Music2, Mic2 } from "lucide-react";
 import { getProjects, saveProject, removeProject, replaceAll } from "./db";
 
 const makeId = () => `PRJ-${Date.now().toString(36).toUpperCase()}`;
@@ -45,6 +45,9 @@ export default function App() {
   const [assetForm, setAssetForm] = useState({title:"",category:"Referensi karakter",sceneId:"",shotId:"",notes:""});
   const [assetFile, setAssetFile] = useState(null);
   const [assetPreview, setAssetPreview] = useState("");
+  const [audioForm,setAudioForm]=useState({title:"",category:"Voice-over",sceneId:"",shotId:"",start:"00:00",duration:"",notes:""});
+  const [audioFile,setAudioFile]=useState(null);
+  const [audioPreview,setAudioPreview]=useState("");
   const importRef = useRef(null);
 
   async function refresh() { const all = await getProjects(); setProjects(all); if (activeProject) setActiveProject(all.find(p=>p.id===activeProject.id) || null); }
@@ -217,6 +220,29 @@ export default function App() {
     setAssetFile(file||null);
     if(!file){setAssetPreview("");return;}
     const reader=new FileReader();reader.onload=()=>setAssetPreview(reader.result);reader.readAsDataURL(file);
+  }
+
+  function audioFileChanged(file) {
+    setAudioFile(file||null);
+    if(!file){setAudioPreview("");return;}
+    const reader=new FileReader();reader.onload=()=>setAudioPreview(reader.result);reader.readAsDataURL(file);
+  }
+  async function addAudioTrack(e) {
+    e.preventDefault();
+    if(!activeProject||!audioFile||!audioForm.title.trim()) return;
+    if(audioFile.size>20*1024*1024){setNotice("File audio terlalu besar. Maksimal 20 MB per file.");return;}
+    try {
+      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("File audio tidak dapat dibaca."));reader.readAsDataURL(audioFile);});
+      const item={...audioForm,id:makeId(),fileName:audioFile.name,mimeType:audioFile.type||"audio/mpeg",size:audioFile.size,dataUrl,createdAt:Date.now()};
+      const updated={...activeProject,audioTracks:[...(activeProject.audioTracks||[]),item],updatedAt:Date.now()};
+      await saveProject(updated);setActiveProject(updated);await refresh();
+      setAudioForm({title:"",category:"Voice-over",sceneId:"",shotId:"",start:"00:00",duration:"",notes:""});setAudioFile(null);setAudioPreview("");setNotice("Audio track berhasil disimpan.");
+    } catch(err){setNotice(err.message||"Gagal menyimpan audio.");}
+  }
+  async function deleteAudioTrack(item) {
+    if(!confirm('Hapus audio "'+item.title+'"?')) return;
+    const updated={...activeProject,audioTracks:(activeProject.audioTracks||[]).filter(x=>x.id!==item.id),updatedAt:Date.now()};
+    await saveProject(updated);setActiveProject(updated);await refresh();setNotice("Audio track dihapus.");
   }
 
   function runQualityChecks() {
@@ -402,6 +428,24 @@ export default function App() {
               {scenes.some(scene=>(scene.shots||[]).length) ? <div className="timeline-scenes">{scenes.filter(scene=>(scene.shots||[]).length).map((scene,sceneIndex)=><article className="timeline-scene" key={scene.id}><div className="timeline-scene-head"><div><span>SCENE {String(sceneIndex+1).padStart(2,"0")}</span><h3>{scene.title}</h3></div><small>{(scene.shots||[]).length} shot · {formatTime((scene.shots||[]).reduce((sum,shot)=>sum+shotSeconds(shot),0))}</small></div><div className="timeline-track">{scene.shots.map((shot,index)=>{const seconds=shotSeconds(shot);return <div className="timeline-item" key={shot.id}><div className="timeline-bar" style={{flexGrow:Math.max(1,seconds),flexBasis:0}}><b>{String(index+1).padStart(2,"0")}</b><span>{shot.title}</span><small>{shot.duration||"Durasi belum diisi"}</small></div><div className="timeline-controls"><button className="icon-btn" disabled={index===0} aria-label="Geser shot ke atas" onClick={()=>moveTimelineShot(scene.id,shot.id,-1)}><ArrowUp size={15}/></button><button className="icon-btn" disabled={index===scene.shots.length-1} aria-label="Geser shot ke bawah" onClick={()=>moveTimelineShot(scene.id,shot.id,1)}><ArrowDown size={15}/></button></div></div>;})}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Scissors size={27}/></div><h3>Timeline masih kosong</h3><p>Buat scene dan shot terlebih dahulu. Susunan shot akan tampil di sini secara otomatis.</p><button className="secondary-btn" onClick={()=>document.getElementById("scene-shot-builder")?.scrollIntoView({behavior:"smooth"})}><Camera size={16}/> Buka Scene & Shot Builder</button></div>}
             </>;
           })()}
+        </section>
+
+
+        <section className="audio-studio" id="audio-studio">
+          <div className="module-head"><div><div className="eyebrow">MODULE 09 · AUDIO & SOUND DESIGN</div><h2>Audio & Sound Design Studio</h2><p>Kelola voice-over, dialog, musik, ambience, dan efek suara untuk setiap scene atau shot.</p></div><div className="module-icon"><AudioLines size={24}/></div></div>
+          <div className="identity-note"><ShieldCheck size={18}/><div><b>Local audio library</b><span>File audio disimpan di browser perangkat ini dan ikut dalam backup JSON. Maksimal 20 MB per file. Ini adalah pengelola audio produksi, bukan mixer atau editor multitrack.</span></div></div>
+          <form className="character-form" onSubmit={addAudioTrack}>
+            <div className="modal-head"><div><div className="eyebrow">ADD SOUND ELEMENT</div><h2>Tambah audio</h2></div><Music2 size={22}/></div>
+            <label>Nama audio<input required maxLength="100" value={audioForm.title} onChange={e=>setAudioForm({...audioForm,title:e.target.value})} placeholder="Contoh: Voice-over pembuka"/></label>
+            <div className="form-row"><label>Jenis audio<select value={audioForm.category} onChange={e=>setAudioForm({...audioForm,category:e.target.value})}>{["Voice-over","Dialog","Musik latar","Ambience","Sound effect"].map(x=><option key={x}>{x}</option>)}</select></label><label>Mulai pada<input value={audioForm.start} onChange={e=>setAudioForm({...audioForm,start:e.target.value})} placeholder="00:00"/></label></div>
+            <div className="form-row"><label>Scene terkait<select value={audioForm.sceneId} onChange={e=>setAudioForm({...audioForm,sceneId:e.target.value,shotId:""})}><option value="">Tidak terkait</option>{(activeProject.scenes||[]).map(sc=><option key={sc.id} value={sc.id}>{sc.title}</option>)}</select></label><label>Shot terkait<select value={audioForm.shotId} onChange={e=>setAudioForm({...audioForm,shotId:e.target.value})}><option value="">Tidak terkait</option>{(activeProject.scenes||[]).filter(sc=>!audioForm.sceneId||sc.id===audioForm.sceneId).flatMap(sc=>(sc.shots||[]).map(sh=><option key={sh.id} value={sh.id}>{sc.title} — {sh.title}</option>))}</select></label></div>
+            <label>Durasi (opsional)<input value={audioForm.duration} onChange={e=>setAudioForm({...audioForm,duration:e.target.value})} placeholder="Contoh: 00:18"/></label>
+            <label>File audio<input required type="file" accept="audio/*" onChange={e=>audioFileChanged(e.target.files?.[0])}/></label>
+            {audioPreview&&<audio className="audio-preview" controls src={audioPreview}/>}
+            <label>Catatan<textarea rows="2" value={audioForm.notes} onChange={e=>setAudioForm({...audioForm,notes:e.target.value})} placeholder="Mood, level, versi, atau instruksi sinkronisasi..."/></label>
+            <button className="primary-btn submit-btn" type="submit" disabled={!audioFile}><AudioLines size={16}/> Simpan audio</button>
+          </form>
+          {(activeProject.audioTracks||[]).length ? <div className="audio-track-list">{activeProject.audioTracks.map((item,index)=><article className="audio-track-card" key={item.id}><div className="audio-track-icon">{item.category==="Voice-over"||item.category==="Dialog"?<Mic2 size={20}/>:<Music2 size={20}/>}</div><div className="audio-track-info"><div className="audio-track-meta"><span>{item.category}</span><small>TRACK {String(index+1).padStart(2,"0")}</small></div><h3>{item.title}</h3><p>{item.sceneId?(activeProject.scenes||[]).find(sc=>sc.id===item.sceneId)?.title||"Scene terhapus":"Tanpa scene"} · Mulai {item.start||"00:00"} {item.duration?"· "+item.duration:""}</p>{item.notes&&<p>{item.notes}</p>}<audio controls preload="metadata" src={item.dataUrl}/><small>{item.fileName}</small><button className="copy-btn" onClick={()=>deleteAudioTrack(item)}><Trash2 size={13}/> Hapus audio</button></div></article>)}</div> : <div className="empty"><div className="empty-icon"><AudioLines size={27}/></div><h3>Belum ada audio</h3><p>Tambahkan voice-over, dialog, musik, ambience, atau sound effect pertama.</p></div>}
         </section>
 
         <section className="quality-control" id="quality-control">
