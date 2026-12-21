@@ -36,11 +36,16 @@ export default function LocalImageGenerator({ prompt, onGenerated }) {
       setStatus("Mengunduh model AI (sekitar 3,9 GB)...");
       const pipe = await mod.DiffusionPipeline.from_pretrained(MODEL_ID, {
         device_map: "cpu",
-        progress_callback: (stage, current, total) => {
-          if (typeof current === "number" && typeof total === "number" && total > 0) {
-            setProgress(Math.min(99, Math.round((current / total) * 100)));
+        progress_callback: ({ phase, component, loaded, total }) => {
+          if (typeof loaded === "number" && typeof total === "number" && total > 0) {
+            setProgress(Math.min(99, Math.round((loaded / total) * 100)));
           }
-          if (stage) setStatus("Memuat model: " + String(stage));
+          const label = component || "model";
+          if (phase === "download" || phase === "open" || phase === "loaded") {
+            setStatus("Memuat " + label + (phase === "loaded" ? " selesai." : "..."));
+          } else if (phase) {
+            setStatus("Menyiapkan " + label + "...");
+          }
         }
       });
       if (typeof pipe.enable_model_cpu_offload === "function") pipe.enable_model_cpu_offload();
