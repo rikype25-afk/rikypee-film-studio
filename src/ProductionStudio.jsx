@@ -45,7 +45,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
     setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
     const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;let recorder=null;
+    const stream=canvas.captureStream(24);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;
     try{
       if(audio?.dataUrl){
         audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
@@ -63,13 +63,14 @@ export default function ProductionStudio({project,onSave,onNotice}) {
         let source;
         if(clip.type==="image"){source=new Image();source.src=clip.dataUrl;await new Promise((res,rej)=>{source.onload=res;source.onerror=rej;});}
         else {source=document.createElement("video");source.src=clip.dataUrl;source.muted=true;source.playsInline=true;source.preload="auto";await new Promise((res,rej)=>{source.onloadeddata=res;source.onerror=rej;});source.currentTime=0;await source.play().catch(()=>{});}
+        activeSource=source;
         const duration=seconds(clip.duration)*1000;const start=performance.now();
         while(performance.now()-start<duration&&!stopRef.current){
           if(clip.type==="video"&&source.ended){source.currentTime=0;await source.play().catch(()=>{});}
           drawCover(source);await new Promise(res=>setTimeout(res,1000/24));
           const local=Math.min(1,(performance.now()-start)/duration);setProgress(Math.round(((elapsed+local*seconds(clip.duration))/Math.max(total,1))*100));
         }
-        elapsed+=seconds(clip.duration);if(clip.type==="video")source.pause();
+        elapsed+=seconds(clip.duration);if(clip.type==="video")source.pause();activeSource=null;
       }
       recorder.stop();const blob=await done;stream.getTracks().forEach(t=>t.stop());audioElement?.pause();await audioContext?.close();
       if(stopRef.current){setStatus("Render dihentikan.");return;}
@@ -87,7 +88,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
       const url=URL.createObjectURL(outputBlob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
       setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(outputBlob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
     }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
-    finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();try{await audioContext?.close();}catch{}setBusy(false);}
+    finally{try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch{}try{if(activeSource instanceof HTMLVideoElement){activeSource.pause();activeSource.removeAttribute("src");activeSource.load();}else if(activeSource instanceof HTMLImageElement){activeSource.src="";}}catch{}stream.getTracks().forEach(track=>track.stop());audioElement?.pause();try{await audioContext?.close();}catch{}setBusy(false);}
   }
   const promptFor=({scene,shot})=>[
     "CINEMATIC AI VIDEO PROMPT", "PROJECT: "+project.title,"SCENE: "+scene.title,"SHOT: "+shot.title,
