@@ -45,24 +45,20 @@ export default function ProductionStudio({project,onSave,onNotice}) {
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){onNotice?.("Browser ini belum mendukung perekaman canvas. Gunakan Chrome Android terbaru.");return;}
     setBusy(true);setProgress(0);setStatus("Menyiapkan timeline...");stopRef.current=false;
     const canvas=canvasRef.current;canvas.width=canvasSize[0];canvas.height=canvasSize[1];const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(30);let audioContext=null;let audioElement=null;let recorder=null;let activeSource=null;const audioElements=[];const audioTimers=[];
+    const stream=canvas.captureStream(30);let audioContext=null;let audioElement=null;let audioDestination=null;let recorder=null;let activeSource=null;const audioElements=[];const audioTimers=[];
     try{
       if(audio?.dataUrl){
         audioElement=new Audio(audio.dataUrl);audioElement.loop=true;audioElement.crossOrigin="anonymous";
-        audioContext=new (window.AudioContext||window.webkitAudioContext)();const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();source.connect(destination);source.connect(audioContext.destination);destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));await audioContext.resume();await audioElement.play().catch(()=>{});
+        audioContext=new (window.AudioContext||window.webkitAudioContext)();const source=audioContext.createMediaElementSource(audioElement);audioDestination=audioContext.createMediaStreamDestination();source.connect(audioDestination);source.connect(audioContext.destination);audioDestination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));await audioContext.resume();await audioElement.play().catch(()=>{});
       }
       const linkedAudio=(project.audioTracks||[]).filter(item=>item?.dataUrl);
       if(linkedAudio.length){
         if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();
-        const destination=audioContext.createMediaStreamDestination();
-        if(audioElement){
-          const musicSource=audioContext.createMediaElementSource(audioElement);
-          musicSource.connect(destination);musicSource.connect(audioContext.destination);
-        }
+        if(!audioDestination)audioDestination=audioContext.createMediaStreamDestination();
         await audioContext.resume();
         linkedAudio.forEach(item=>{
           const element=new Audio(item.dataUrl);element.preload="auto";element.crossOrigin="anonymous";
-          const source=audioContext.createMediaElementSource(element);source.connect(destination);source.connect(audioContext.destination);
+          const source=audioContext.createMediaElementSource(element);source.connect(audioDestination);source.connect(audioContext.destination);
           audioElements.push(element);
           const parts=String(item.start||"00:00").split(":").map(Number);
           const startSeconds=parts.length>1?(parts[0]*60+parts[1]):(parts[0]||0);
