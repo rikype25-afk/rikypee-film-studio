@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
 import { Film, Sparkles, Upload, Trash2, Play, Square, Download, Copy, Clapperboard, Music2, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 const readFile = file => new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
@@ -17,6 +18,7 @@ export default function ProductionStudio({project,onSave,onNotice}) {
   const canvasRef=useRef(null);
   const stopRef=useRef(false);
   const videoRef=useRef(null);
+  const ffmpegRef=useRef(null);
   const allShots=useMemo(()=> (project.scenes||[]).flatMap(scene=>(scene.shots||[]).map(shot=>({scene,shot}))),[project]);
   useEffect(()=>{setClips(project.productionClips||[]);setAudio(project.productionAudio||null);},[project.id]);
   const persist=async(nextClips=clips,nextAudio=audio)=>{const updated={...project,productionClips:nextClips,productionAudio:nextAudio,updatedAt:Date.now()};await onSave(updated);};
@@ -70,8 +72,19 @@ export default function ProductionStudio({project,onSave,onNotice}) {
       }
       recorder.stop();const blob=await done;stream.getTracks().forEach(t=>t.stop());audioElement?.pause();await audioContext?.close();
       if(stopRef.current){setStatus("Render dihentikan.");return;}
-      const ext=blob.type.includes("mp4")?"mp4":"webm";const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-      setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(blob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
+      let outputBlob=blob;let ext=blob.type.includes("mp4")?"mp4":"webm";
+      if(ext!=="mp4"){
+        setStatus("Mengonversi WebM ke MP4 dengan FFmpeg WebAssembly...");
+        if(!ffmpegRef.current)ffmpegRef.current=createFFmpeg({log:false,corePath:"https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"});
+        const ffmpeg=ffmpegRef.current;
+        if(!ffmpeg.isLoaded())await ffmpeg.load();
+        ffmpeg.FS("writeFile","input.webm",await fetchFile(blob));
+        await ffmpeg.run("-i","input.webm","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart","output.mp4");
+        const data=ffmpeg.FS("readFile","output.mp4");outputBlob=new Blob([data.buffer],{type:"video/mp4"});ext="mp4";
+        try{ffmpeg.FS("unlink","input.webm");ffmpeg.FS("unlink","output.mp4");}catch{}
+      }
+      const url=URL.createObjectURL(outputBlob);const link=document.createElement("a");link.href=url;link.download=(project.title||"rikypee-film").toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+ext;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      setProgress(100);setStatus("Render selesai · "+ext.toUpperCase()+" · "+(outputBlob.size/1024/1024).toFixed(1)+" MB");onNotice?.("Video berhasil dirender dan diunduh.");
     }catch(error){console.error(error);setStatus("Render gagal: "+(error?.message||"kesalahan browser"));onNotice?.("Render gagal. Periksa memori perangkat dan format media.");}
     finally{setBusy(false);}
   }
